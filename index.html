@@ -1,0 +1,2155 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4-Gate Stock Evaluator · Institutional Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            canvas: '#090d16',
+            panel: '#101624',
+            elevated: '#151d2e',
+            hairline: '#1e293b',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #090d16;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -15%, rgba(16, 185, 129, 0.08), transparent),
+        radial-gradient(ellipse 60% 40% at 90% 0%, rgba(56, 189, 248, 0.05), transparent);
+      background-attachment: fixed;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .surface-card {
+      background: rgba(16, 22, 36, 0.88);
+      border: 1px solid rgba(30, 41, 59, 0.9);
+      backdrop-filter: blur(10px);
+    }
+    .surface-subtle {
+      background: rgba(11, 16, 28, 0.78);
+      border: 1px solid rgba(30, 41, 59, 0.85);
+    }
+    .shimmer {
+      background: linear-gradient(90deg, #101624 25%, #192338 50%, #101624 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.6s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- 1. Calm Top Navigation & Ticker Search -->
+    <header class="surface-card rounded-2xl p-5 sm:p-6 shadow-2xl shadow-black/30">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2.5">
+              <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-emerald-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                </svg>
+              </span>
+              <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-white">4-Gate Stock Evaluator</h1>
+              <span class="hidden sm:inline-flex px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold uppercase tracking-wider bg-slate-800/90 text-slate-300 border border-slate-700/80">16-Param Institutional · Patched</span>
+            </div>
+            <p class="mt-1 text-xs sm:text-sm text-slate-400">
+              Sector-aware underwriting across business moat, survival, valuation &amp; revisions, and technical timing.
+            </p>
+          </div>
+        </div>
+
+        <!-- Search + Settings -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <form id="search-form" class="flex items-center gap-2 flex-1 sm:flex-initial">
+            <div class="relative flex-1 sm:w-44">
+              <input
+                id="ticker-input"
+                type="text"
+                maxlength="14"
+                placeholder="e.g. NVDA, JPM, O"
+                value="NVDA"
+                autocomplete="off"
+                class="w-full rounded-xl bg-slate-950/90 border border-slate-700/90 px-3.5 py-2.5 text-sm font-mono font-semibold uppercase tracking-wider text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition"
+              />
+            </div>
+            <button
+              id="analyze-btn"
+              type="submit"
+              class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/15 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+            >
+              <svg id="btn-spinner" class="hidden w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+              </svg>
+              <span id="btn-text">Analyze</span>
+            </button>
+          </form>
+
+          <div class="flex items-center gap-2">
+            <button
+              id="open-rubric-btn"
+              type="button"
+              title="Gate Rules & Scoring Methodology"
+              class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 px-3 py-2.5 text-xs font-medium text-slate-300 hover:text-white transition cursor-pointer"
+            >
+              <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+              </svg>
+              <span class="hidden xl:inline">Rules</span>
+            </button>
+            <button
+              id="open-settings-btn"
+              type="button"
+              title="Configure Gemini API Key & Model"
+              class="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 px-3 py-2.5 text-xs font-medium text-slate-300 hover:text-white transition cursor-pointer"
+            >
+              <span id="api-key-dot" class="h-2 w-2 rounded-full bg-slate-500"></span>
+              <span>API Key</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick-Select Chips across Diverse Sector Lenses -->
+      <div class="mt-4 pt-3.5 border-t border-slate-800/80 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] font-medium text-slate-500 mr-1">Quick Select:</span>
+          <button type="button" data-ticker="NVDA" class="chip-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer">NVDA</button>
+          <button type="button" data-ticker="MSFT" class="chip-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer">MSFT</button>
+          <button type="button" data-ticker="AVGO" class="chip-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer">AVGO</button>
+          <button type="button" data-ticker="JPM" class="chip-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer">JPM</button>
+          <button type="button" data-ticker="O" class="chip-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer">O</button>
+          <button type="button" data-ticker="PLTR" class="chip-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer">PLTR</button>
+          <button type="button" data-ticker="ASML" class="chip-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer">ASML</button>
+        </div>
+        <p class="text-[11px] text-slate-500">
+          Two-pass Google Search grounding (<code class="font-mono text-slate-400">googleSearch</code>) verifies latest quotes &amp; filings. Confirm execution prices on your broker feed.
+        </p>
+      </div>
+    </header>
+
+    <!-- Status / Error Banner -->
+    <div id="status-banner" class="hidden rounded-xl border px-4 py-3 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <span id="status-text"></span>
+      <button id="status-action-btn" type="button" class="hidden shrink-0 px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 transition cursor-pointer"></button>
+    </div>
+
+    <!-- Loading Skeleton -->
+    <section id="loading-view" class="hidden space-y-5">
+      <div class="surface-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <span id="loading-stage" class="text-sm font-semibold text-white">Pass 1/2: Cross-checking live quote, MAs, RSI &amp; earnings date...</span>
+          </div>
+          <span id="loading-sub" class="text-xs font-mono text-slate-400">Dual-Source Search Grounding</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden">
+          <div id="loading-bar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 35%"></div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+          <div class="h-20 rounded-xl shimmer md:col-span-2"></div>
+          <div class="h-20 rounded-xl shimmer"></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="h-20 rounded-2xl shimmer"></div>
+        <div class="h-20 rounded-2xl shimmer"></div>
+        <div class="h-20 rounded-2xl shimmer"></div>
+        <div class="h-20 rounded-2xl shimmer"></div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="h-32 rounded-2xl shimmer"></div>
+        <div class="h-32 rounded-2xl shimmer"></div>
+        <div class="h-32 rounded-2xl shimmer"></div>
+        <div class="h-32 rounded-2xl shimmer"></div>
+      </div>
+    </section>
+
+    <!-- Main Dashboard -->
+    <main id="dashboard-view" class="hidden space-y-6">
+
+      <!-- 2. Executive Verdict & Risk/Reward Hero -->
+      <section id="verdict-banner" class="surface-card rounded-2xl p-5 sm:p-6 shadow-2xl shadow-black/25 border-l-4 border-l-emerald-500 space-y-5">
+        <!-- Top Row: Identity, Price, Verdict, Score -->
+        <div class="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-5">
+          <div class="space-y-3 flex-1 min-w-0">
+            <!-- Ticker + Company + Lens + Price -->
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span id="out-ticker" class="font-mono text-2xl sm:text-3xl font-bold text-white tracking-tight">—</span>
+              <span id="out-company" class="text-base sm:text-lg font-medium text-slate-300 truncate">—</span>
+              <span id="out-sector" class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800/90 text-slate-300 border border-slate-700/80">—</span>
+              <span id="out-lens-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-sky-500/12 text-sky-300 border border-sky-500/30">—</span>
+            </div>
+
+            <!-- Verdict + Veto/Cap Pill + Event Risk + Beta + Override Controls -->
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div id="verdict-badge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-sm font-bold tracking-wide uppercase border">
+                —
+              </div>
+              <span id="verdict-reason-pill" class="hidden px-2.5 py-1 rounded-lg text-xs font-medium border"></span>
+              <span id="out-earnings-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium border bg-slate-900 text-slate-300 border-slate-700">
+                —
+              </span>
+              <span id="out-beta-pill" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono text-slate-300 bg-slate-900 border border-slate-800">
+                Beta: —
+              </span>
+              <span id="override-indicator" class="hidden text-xs font-medium text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg">
+                Overrides Active
+              </span>
+              <button id="reset-overrides-btn" type="button" class="hidden text-xs font-medium text-slate-300 hover:text-white underline underline-offset-4 cursor-pointer">
+                Reset to AI Baseline
+              </button>
+            </div>
+
+            <!-- Crisp 1-Sentence Thesis -->
+            <p id="out-thesis" class="text-sm sm:text-[15px] text-slate-200 leading-relaxed max-w-4xl">—</p>
+          </div>
+
+          <!-- Right Block: Score + Price + Inline Price Override -->
+          <div class="flex flex-col sm:flex-row xl:flex-col items-stretch sm:items-center xl:items-end justify-between gap-4 shrink-0 surface-subtle rounded-2xl p-4 xl:min-w-[260px]">
+            <div class="flex items-center justify-between xl:justify-end gap-5 w-full">
+              <div class="text-left xl:text-right">
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Live Price</div>
+                <div class="flex items-baseline gap-2 mt-0.5">
+                  <span id="out-price" class="font-mono text-2xl font-bold text-white tabular-nums">—</span>
+                  <span id="out-daily-change" class="font-mono text-xs font-semibold px-2 py-0.5 rounded-md tabular-nums bg-slate-800 text-slate-300">—</span>
+                </div>
+              </div>
+              <div class="h-9 w-px bg-slate-800"></div>
+              <div class="text-right">
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Score</div>
+                <div class="flex items-baseline justify-end gap-0.5 mt-0.5">
+                  <span id="out-score" class="font-mono text-3xl font-bold text-white tabular-nums">0</span>
+                  <span class="font-mono text-xs text-slate-500">/100</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Inline Broker Price Override -->
+            <form id="price-override-form" class="flex items-center gap-1.5 w-full pt-3 border-t border-slate-800/90">
+              <div class="relative flex-1">
+                <span id="override-currency-prefix" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-500">$</span>
+                <input
+                  id="live-price-input"
+                  type="number"
+                  step="any"
+                  min="0.0001"
+                  placeholder="Override price"
+                  class="w-full rounded-lg bg-slate-950 border border-slate-700/90 pl-7 pr-2.5 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 tabular-nums"
+                />
+              </div>
+              <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap">
+                Apply
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Risk/Reward, Invalidation, 52W Position & Entry Structure Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-slate-800/80">
+          <div class="surface-subtle rounded-xl p-3 space-y-1">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-rose-400">Bear / Invalidation</div>
+            <div id="out-bear" class="text-xs font-mono font-semibold text-slate-100 tabular-nums">—</div>
+            <div id="out-invalidation" class="text-[11px] text-slate-400 leading-snug">—</div>
+          </div>
+          <div class="surface-subtle rounded-xl p-3 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-mono uppercase tracking-wider text-sky-400">Base / Bull 12M Targets</span>
+            </div>
+            <div id="out-base-bull" class="text-xs font-mono font-semibold text-slate-100 tabular-nums">—</div>
+            <div id="out-rr-ratio" class="text-[11px] text-slate-400 leading-snug">—</div>
+            <!-- Staleness Warning Badge when manual price override is active -->
+            <div id="rr-stale-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/35">
+              <span class="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0"></span>
+              <span>Targets based on AI baseline — verify R/R</span>
+            </div>
+          </div>
+          <div class="surface-subtle rounded-xl p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-400">
+              <span>52W Range Position</span>
+              <span id="out-52w-pct" class="text-slate-300 tabular-nums">—</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div id="out-52w-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 50%"></div>
+            </div>
+            <div id="out-52w" class="text-[11px] font-mono text-slate-400 tabular-nums">—</div>
+          </div>
+          <div class="surface-subtle rounded-xl p-3 space-y-1">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-emerald-400">Entry Structure</div>
+            <div id="out-entry" class="text-xs text-slate-200 leading-snug">—</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 4-Gate Summary Strip (Clickable Tabs/Cards) -->
+      <section class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Gate Overview</span>
+            <span class="text-[11px] text-slate-500">Click a gate to focus, or view all 16 parameters</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="view-all-gates-btn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition cursor-pointer">
+              All 4 Gates
+            </button>
+            <button id="expand-all-btn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition cursor-pointer">
+              Expand All Details
+            </button>
+            <button id="export-md-btn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition cursor-pointer">
+              Export Memo
+            </button>
+          </div>
+        </div>
+
+        <div id="gate-summary-strip" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- 4. Compact Parameter Cards Container -->
+      <div id="gates-container" class="space-y-6">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- 5. Data Freshness & Double-Check Accuracy Audit Log -->
+      <section class="surface-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span id="freshness-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono font-bold border">
+              VERIFIED CURRENT
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-950/90 border border-slate-800 text-slate-300 font-mono">
+              <span class="text-slate-500 font-sans mr-1">Quote Date:</span><span id="out-quote-date">—</span>
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-950/90 border border-slate-800 text-slate-300 font-mono">
+              <span class="text-slate-500 font-sans mr-1">Type:</span><span id="out-price-type">—</span>
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-950/90 border border-slate-800 text-slate-300 font-mono tabular-nums">
+              <span class="text-slate-500 font-sans mr-1">Prev Close:</span><span id="out-prev-close">—</span>
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-950/90 border border-slate-800 text-slate-300 font-mono">
+              <span class="text-slate-500 font-sans mr-1">Time:</span><span id="out-timestamp">—</span>
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-950/90 border border-slate-800 text-slate-300 font-mono">
+              <span class="text-slate-500 font-sans mr-1">Session:</span><span id="out-session">—</span>
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-950/90 border border-slate-800 text-slate-300 font-mono">
+              <span class="text-slate-500 font-sans mr-1">Filing:</span><span id="out-filing">—</span>
+            </span>
+          </div>
+
+          <button id="toggle-audit-btn" type="button" class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer self-start lg:self-auto">
+            <svg id="audit-chevron" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+            </svg>
+            <span>Data Freshness &amp; Accuracy Audit Log</span>
+          </button>
+        </div>
+
+        <!-- Expandable Audit Panel -->
+        <div id="audit-log-panel" class="hidden pt-4 border-t border-slate-800/80 space-y-4">
+          <!-- Staleness Warnings (if any) -->
+          <div id="stale-warnings-box" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 space-y-1">
+            <div class="text-[11px] font-mono font-bold uppercase text-amber-300">Freshness Flags Detected</div>
+            <ul id="stale-warnings-list" class="list-disc list-inside text-xs text-amber-200/90 space-y-0.5"></ul>
+          </div>
+
+          <!-- Cross-Checked Sources Badges -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-medium text-slate-500 mr-1">Pass 1 Cross-Checked Sources:</span>
+            <div id="checked-sources-badges" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Audit Notes Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-[10px] font-mono uppercase text-slate-500 mb-1">Price &amp; Quote Cross-Check</div>
+              <p id="audit-price" class="text-xs text-slate-300 leading-relaxed">—</p>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-[10px] font-mono uppercase text-slate-500 mb-1">100D / 200D MAs &amp; Slope</div>
+              <p id="audit-mas" class="text-xs text-slate-300 leading-relaxed">—</p>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-[10px] font-mono uppercase text-slate-500 mb-1">RSI-14 &amp; Earnings Calendar</div>
+              <p id="audit-rsi" class="text-xs text-slate-300 leading-relaxed">—</p>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-[10px] font-mono uppercase text-slate-500 mb-1">Valuation &amp; 90D Revisions</div>
+              <p id="audit-pe" class="text-xs text-slate-300 leading-relaxed">—</p>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-[10px] font-mono uppercase text-slate-500 mb-1">Filing &amp; Solvency Audit (Pass 2)</div>
+              <p id="audit-debt" class="text-xs text-slate-300 leading-relaxed">—</p>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-[10px] font-mono uppercase text-slate-500 mb-1">Governance &amp; Overhang Check</div>
+              <p id="audit-gov" class="text-xs text-slate-300 leading-relaxed">—</p>
+            </div>
+          </div>
+
+          <!-- Clickable Grounding Sources -->
+          <div id="sources-section" class="hidden pt-2 border-t border-slate-800/80">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-2">Verified Grounding Sources</div>
+            <div id="sources-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Initial Empty State -->
+    <section id="empty-state" class="surface-card rounded-2xl p-10 sm:p-12 text-center space-y-4">
+      <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 border border-slate-700/80 text-emerald-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+        </svg>
+      </div>
+      <div class="space-y-1.5">
+        <h2 class="text-lg font-semibold text-white">Ready to Underwrite</h2>
+        <p class="text-sm text-slate-400 max-w-lg mx-auto">
+          Enter any global or US ticker above to run the 4-Gate, 16-Parameter institutional checklist with live quote cross-checking, sector-adapted metrics, and hard survival &amp; technical gates.
+        </p>
+      </div>
+      <div class="flex flex-wrap justify-center gap-2 pt-2 text-[11px] font-mono text-slate-400">
+        <span class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-800">Auto Sector Lens (Corp / Bank / REIT / Semi / Growth)</span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-800">Gate 2 Survival Veto</span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-800">1 Trading-Day Freshness Guard</span>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- API Key & Model Settings Modal -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="surface-card rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl border border-slate-700/80">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-white">Gemini API Configuration</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Stored locally in your browser's <code class="font-mono text-slate-300">localStorage</code>.</p>
+        </div>
+        <button id="close-settings-btn" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="settings-form" class="space-y-4">
+        <div class="space-y-1.5">
+          <label for="api-key-input" class="block text-xs font-medium text-slate-300">Gemini API Key</label>
+          <input
+            id="api-key-input"
+            type="password"
+            placeholder="AIzaSy... (leave blank if host-injected)"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm font-mono text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+          />
+          <p class="text-[11px] text-slate-500">
+            Required when opened standalone. Leave blank if running inside a host environment that injects credentials automatically.
+          </p>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="model-select" class="block text-xs font-medium text-slate-300">Gemini Model (with Google Search Grounding)</label>
+          <select id="model-select" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended)</option>
+            <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro (Deeper Reasoning)</option>
+          </select>
+        </div>
+
+        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-2.5 text-xs">
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <span class="text-slate-200 font-medium">1-Pass Quota-Saver Mode</span>
+            <input id="single-pass-checkbox" type="checkbox" class="h-4 w-4 accent-emerald-500 rounded cursor-pointer" />
+          </label>
+          <p class="text-[11px] text-slate-500">
+            Combines quote + 16-parameter audit into 1 API call instead of 2 to cut RPM/RPD quota usage in half.
+          </p>
+          <label class="flex items-center justify-between gap-3 cursor-pointer pt-1 border-t border-slate-800/80">
+            <span class="text-slate-200 font-medium">Auto-Fallback on 429 Quota</span>
+            <input id="auto-fallback-checkbox" type="checkbox" checked class="h-4 w-4 accent-emerald-500 rounded cursor-pointer" />
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button id="clear-key-btn" type="button" class="text-xs font-medium text-rose-400 hover:text-rose-300 cursor-pointer">
+            Clear Saved Key
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="cancel-settings-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+              Cancel
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">
+              Save Settings
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Methodology & Gate Rules Modal -->
+  <div id="rubric-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="surface-card rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-5 shadow-2xl border border-slate-700/80">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-white">Institutional Gate Rules &amp; Scoring Engine</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Deterministic scoring across 4 Gates &amp; 16 Parameters (PASS = 1.0 · WATCH = 0.5 · FAIL = 0.0)</p>
+        </div>
+        <button id="close-rubric-btn" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+        <div class="surface-subtle rounded-xl p-3.5 space-y-1.5">
+          <div class="font-mono font-semibold text-rose-300 uppercase text-[11px]">Hard Gate 2 Survival Veto → DO NOT BUY</div>
+          <p>Any single <strong>FAIL</strong> on a critical survival parameter (<strong>Param 08: Free Cash Flow / Runway</strong> or <strong>Param 09: Balance Sheet, Debt &amp; Maturities</strong>) OR <strong>&ge; 2 FAILs</strong> anywhere in Gate 2 automatically forces Gate 2 to <strong>FAIL</strong> and triggers a hard <strong>DO NOT BUY</strong> verdict.</p>
+        </div>
+        <div class="surface-subtle rounded-xl p-3.5 space-y-1.5">
+          <div class="font-mono font-semibold text-amber-300 uppercase text-[11px]">Gate 4 Execution Teeth &amp; Upper-Extension Guard</div>
+          <p>If Gate 4 (Technicals &amp; Timing) is <strong>FAIL</strong>, the executive verdict is strictly capped at <strong>HOLD / WAIT</strong> (never <strong>BUY</strong>). In Param 14, price trading <strong>&gt; 35% above the 200D MA</strong> is automatically downgraded to <strong>WATCH (Overextended)</strong> in both AI grading and manual price override.</p>
+        </div>
+        <div class="surface-subtle rounded-xl p-3.5 space-y-1.5">
+          <div class="font-mono font-semibold text-emerald-300 uppercase text-[11px]">Executive Verdict Synthesis</div>
+          <ul class="list-disc list-inside space-y-1 text-slate-300">
+            <li><strong class="text-rose-300">DO NOT BUY:</strong> Gate 1 = FAIL, OR Gate 2 = FAIL (incl. survival veto), OR Overall Score &lt; 50.</li>
+            <li><strong class="text-amber-300">HOLD / WAIT (Capped):</strong> Gate 4 = FAIL (even if fundamentals &amp; score &ge; 75).</li>
+            <li><strong class="text-emerald-300">BUY:</strong> Overall Score &ge; 75 AND Gate 1 = PASS AND Gate 2 = PASS AND Gate 3 &ne; FAIL AND Gate 4 &ne; FAIL.</li>
+            <li><strong class="text-amber-300">HOLD / WAIT:</strong> All other combinations.</li>
+          </ul>
+        </div>
+        <div class="surface-subtle rounded-xl p-3.5 space-y-1.5">
+          <div class="font-mono font-semibold text-sky-300 uppercase text-[11px]">Trading-Day Freshness Guard</div>
+          <p>Quotes older than <strong>1 trading day</strong> (excluding Saturdays/Sundays) are flagged as <strong>VERIFY / STALE</strong>, and quotes older than <strong>3 trading days</strong> are flagged as <strong>STALE DATA FLAGGED</strong>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATION, GATE METADATA & SECTOR-AWARE QUANTITATIVE RUBRICS
+    // =========================================================================
+    const STORAGE_KEY_API = 'stock_eval_gemini_api_key';
+    const STORAGE_KEY_MODEL = 'stock_eval_gemini_model';
+    const STORAGE_KEY_SINGLE_PASS = 'stock_eval_single_pass';
+    const STORAGE_KEY_AUTO_FALLBACK = 'stock_eval_auto_fallback';
+    const STORAGE_KEY_CACHE_PREFIX = 'stock_eval_cache_v1_';
+    const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+    const DEFAULT_MODEL = 'gemini-2.5-flash';
+    const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview'];
+    const CRITICAL_SURVIVAL_IDS = [8, 9];
+
+    const GATE_META = {
+      1: { shortTitle: 'G1 · Business & Moat', title: 'Gate 1: Business Model, Moat & Governance', subtitle: 'Right to Own', ids: [1, 2, 3, 4] },
+      2: { shortTitle: 'G2 · Financial Survival', title: 'Gate 2: Financial Quality & Survival', subtitle: 'Earnings Durability & Solvency', ids: [5, 6, 7, 8, 9, 10] },
+      3: { shortTitle: 'G3 · Valuation & Revisions', title: 'Gate 3: Valuation, Revisions & Expectations', subtitle: 'Right Price & Consensus', ids: [11, 12, 13] },
+      4: { shortTitle: 'G4 · Technicals & Timing', title: 'Gate 4: Technicals, Event Risk & Entry', subtitle: 'Right Timing & Risk/Reward', ids: [14, 15, 16] }
+    };
+
+    const SECTOR_LENSES = {
+      CORPORATE: { label: 'Corporate Lens', paramOverrides: {}, rubricOverrides: {} },
+      BANK_FINANCIAL: {
+        label: 'Bank / Financial Lens',
+        paramOverrides: {
+          7: 'ROTCE & Efficiency Ratio',
+          8: 'Capital Generation & Payout',
+          9: 'CET1 Capital, Credit & Deposits',
+          11: 'P/TBV & Forward P/E Valuation'
+        },
+        rubricOverrides: {
+          7: { pass: 'ROTCE >= 14% and Efficiency Ratio < 58%', watch: 'ROTCE 10%–14% or Efficiency Ratio 58%–65%', fail: 'ROTCE < 10% or Efficiency Ratio > 65%' },
+          8: { pass: 'Growing TBV/share >= 5% YoY & Dividend Payout < 50%', watch: 'Flat TBV/share or Payout Ratio 50%–75%', fail: 'TBV erosion, Payout > 75%, or forced dilutive raise' },
+          9: { pass: 'CET1 >= 11.5%, NPA/Loans < 0.75%, sticky diversified deposits', watch: 'CET1 9.5%–11.5% or rising credit provisions / CRE exposure', fail: 'CET1 < 9.5%, surging charge-offs/NPAs, or deposit flight risk' },
+          11: { pass: 'P/TBV <= 1.05x 5Y avg (justified by ROTCE) & Fwd P/E <= 12x', watch: 'P/TBV 1.06x–1.25x 5Y avg', fail: 'P/TBV > 1.25x 5Y avg without commensurate ROTCE expansion' }
+        }
+      },
+      REIT: {
+        label: 'REIT Lens',
+        paramOverrides: {
+          7: 'Investment Spread & Same-Store NOI',
+          8: 'AFFO Growth & Payout Ratio',
+          9: 'Leverage, Fixed-Charge Cov & Maturities',
+          11: 'P/AFFO & NAV Valuation'
+        },
+        rubricOverrides: {
+          7: { pass: 'SS-NOI growth >= 3% & positive cap-rate spread (>= +100 bps vs WACC)', watch: 'SS-NOI growth 1%–3% or narrow investment spread', fail: 'Negative SS-NOI growth or dilutive cost of capital' },
+          8: { pass: 'AFFO Payout Ratio < 80% with positive AFFO/share growth', watch: 'AFFO Payout Ratio 80%–90% or flat AFFO/share', fail: 'AFFO Payout > 90% (dividend cut risk) or falling AFFO/share' },
+          9: { pass: 'Net Debt/EBITDA < 6.0x, Fixed-Charge Cov > 3.0x, >= 80% fixed-rate', watch: 'Net Debt/EBITDA 6.0x–7.5x or Fixed-Charge Cov 2.0x–3.0x', fail: 'Net Debt/EBITDA > 7.5x, FCC < 2.0x, or floating maturity wall' },
+          11: { pass: 'P/AFFO <= 1.05x 5Y avg and at discount or parity to NAV', watch: 'P/AFFO 1.06x–1.20x 5Y avg', fail: 'P/AFFO > 1.20x 5Y avg at steep premium to NAV' }
+        }
+      },
+      CYCLICAL_SEMI: {
+        label: 'Cyclical / Semi Lens',
+        paramOverrides: {
+          7: 'Through-Cycle ROIC vs. WACC',
+          11: 'Normalized / Mid-Cycle Valuation'
+        },
+        rubricOverrides: {
+          7: { pass: 'Through-cycle ROIC >= 12% and > +400 bps above WACC', watch: 'Through-cycle ROIC 8%–12% or elevated capex intensity', fail: 'Through-cycle ROIC < 8% or below WACC' },
+          11: { pass: 'Normalized/mid-cycle P/E & EV/EBITDA <= 1.05x 5Y median (not peak trap)', watch: '1.06x–1.25x normalized median or late-cycle margin ambiguity', fail: '> 1.25x normalized multiple OR classic peak-cycle low-P/E trap' }
+        }
+      },
+      HIGH_GROWTH: {
+        label: 'High-Growth Lens',
+        paramOverrides: {
+          7: 'Rule of 40 & Unit Economics',
+          8: 'FCF Margin Trajectory & Cash Runway',
+          9: 'Net Cash & Liquidity Runway',
+          11: 'EV / NTM Revenue (Growth-Adjusted)'
+        },
+        rubricOverrides: {
+          7: { pass: 'Rule of 40 >= 40% and Gross Margin >= 65% with operating leverage', watch: 'Rule of 40 25%–39% or Gross Margin 50%–64%', fail: 'Rule of 40 < 25% or deteriorating unit economics' },
+          8: { pass: 'FCF positive OR Cash Runway > 36 months with narrowing burn', watch: 'Cash Runway 18–36 months with modest burn', fail: 'Cash Runway < 18 months or accelerating cash burn (survival risk)' },
+          9: { pass: 'Net Cash position (Cash > Total Debt) & > 36mo liquidity runway', watch: 'Modest convertible debt overhang or 18–36mo runway', fail: 'Net debt with negative EBITDA or < 18mo liquidity runway' },
+          11: { pass: 'EV/NTM Rev <= 1.05x growth-adjusted peer median (or <= 0.35x Rule-of-40)', watch: '1.06x–1.30x growth-adjusted peer median', fail: '> 1.30x growth-adjusted peer median / priced for perfection' }
+        }
+      }
+    };
+
+    const BASE_PARAMS = {
+      1: { gate: 1, title: 'What It Sells & Economic Moat', rubric: { pass: 'Durable moat (switching costs, scale, network, IP) with proven pricing power', watch: 'Moderate differentiation or emerging competitive threats', fail: 'Commoditized offering, structural disruption, or price-taker dynamics' } },
+      2: { gate: 1, title: 'Buyers & Customer Concentration', rubric: { pass: 'No single customer > 15% of revenue; diversified end-markets & geographies', watch: 'Single customer 15%–25% of revenue or > 50% in one cyclical end-market', fail: 'Single customer > 25% with in-housing/renewal risk or existential dependency' } },
+      3: { gate: 1, title: 'TAM & Secular Growth Drivers', rubric: { pass: 'Multi-year secular tailwind; organic CAGR >= 8% (or >= 5% gaining share)', watch: 'Mature market (3%–8% CAGR) or decelerating penetration', fail: 'Shrinking TAM (< 2% CAGR) or structural demand obsolescence' } },
+      4: { gate: 1, title: 'Governance, Ownership & Overhangs', rubric: { pass: 'Clean audit, aligned insiders (neutral/buying), short interest < 5%, no major probes', watch: 'Short interest 5%–12%, clustered insider selling, dual-class or active probes', fail: 'Restatements/auditor exit, short interest > 12% with bear thesis, severe regulatory risk' } },
+      5: { gate: 2, title: 'Revenue Quality & Visibility', rubric: { pass: 'High visibility (>= 60% recurring/sticky repeat), organic growth >= 5%, clean DSO', watch: 'Lumpy/cyclical mix, organic growth 0%–5%, or rising DSO/inventory build', fail: 'Declining organic revenue (< 0% YoY) or aggressive revenue recognition flags' } },
+      6: { gate: 2, title: 'Margin Trajectory (Gross & Operating)', rubric: { pass: 'Gross & Operating margins stable-to-expanding YoY (>= 0 bps) with operating leverage', watch: 'Mild compression (-50 to -200 bps YoY) from temporary investment/mix shift', fail: 'Structural margin compression (> 200 bps YoY) from pricing erosion or cost bloat' } },
+      7: { gate: 2, title: 'ROIC vs. Cost of Capital', rubric: { pass: 'ROIC >= 15% and ROIC − WACC >= +500 bps', watch: 'ROIC 8%–15% (spread 0 to +500 bps)', fail: 'ROIC < 8% or persistently below WACC' } },
+      8: { gate: 2, title: 'Free Cash Flow & Conversion', critical: true, rubric: { pass: 'Positive FCF, FCF/NI conversion >= 80%, and FCF Margin >= 10%', watch: 'Positive FCF but conversion 50%–79% or temporary capex peak', fail: 'Negative FCF burn (without net cash & strong OCF cover) or chronic conversion < 50%' } },
+      9: { gate: 2, title: 'Balance Sheet, Debt & Maturities', critical: true, rubric: { pass: 'Net Debt/EBITDA < 2.0x (or Net Cash), Interest Cov > 6x, laddered maturities', watch: 'Net Debt/EBITDA 2.0x–3.5x, Interest Cov 3x–6x, or 24M refinancing cluster', fail: 'Net Debt/EBITDA > 3.5x, Interest Cov < 3x, or acute maturity/covenant distress' } },
+      10: { gate: 2, title: 'Capital Allocation & Dilution', rubric: { pass: 'Share count flat/shrinking (<= +0.5%/yr), SBC < 3% rev (or < 10% growth), disciplined ROI', watch: 'Dilution +0.5% to +2.5%/yr, SBC 3%–8% rev, or mixed M&A track record', fail: 'Heavy dilution > +2.5%/yr, excessive unoffset SBC, or value-destructive M&A' } },
+      11: { gate: 3, title: 'P/E & Multi-Metric Valuation', rubric: { pass: 'Fwd P/E <= 1.05x 5Y avg (or PEG <= 1.8x, FCF Yield >= 3.5%)', watch: 'Fwd P/E 1.06x–1.25x 5Y avg (PEG 1.8x–2.5x)', fail: 'Fwd P/E > 1.25x 5Y avg with PEG > 2.5x and FCF Yield < 1.5%' } },
+      12: { gate: 3, title: 'Earnings & Revenue Revisions (90D)', rubric: { pass: '90-day FY1/FY2 EPS & Revenue consensus revised UP (> +2% drift or > 65% up)', watch: 'Flat/mixed 90-day revisions (-2% to +2% drift)', fail: 'Negative revision cycle (cuts > -2% over 90 days or recent guidance cut)' } },
+      13: { gate: 3, title: 'Expectations & Catalyst Asymmetry', rubric: { pass: 'Beatable consensus bar, clear 6–12M catalysts, Bull/Bear R/R >= 2:1', watch: 'Balanced expectations; R/R roughly 1:1 to 2:1', fail: 'Priced for perfection / crowded long; asymmetric downside (< 1:1 R/R)' } },
+      14: { gate: 4, title: 'Price vs. 100D & 200D MA', rubric: { pass: 'Price >= 200D MA, >= 96% of 100D MA, and <= +35% above 200D MA (healthy trend)', watch: 'Overextended (> +35% above 200D MA) OR pullback between 92%–100% of 200D MA', fail: 'Broken trend: Price < 92% of 200D MA or death cross with falling 200D MA' } },
+      15: { gate: 4, title: 'RSI-14, Momentum & Structure', rubric: { pass: 'Constructive RSI-14 (40–68), higher lows / clean base, supportive volume', watch: 'Overbought (RSI 69–80) or oversold/choppy (RSI 30–39 without confirmation)', fail: 'Parabolic blow-off (RSI > 80) or breakdown/distribution (RSI < 30 in downtrend)' } },
+      16: { gate: 4, title: 'Event Risk, Volatility & R/R Execution', rubric: { pass: 'Next earnings > 14 days away, Beta <= 1.6, clear stop/invalidation & >= 2:1 R/R', watch: 'Earnings in 8–14 days OR elevated Beta (1.6–2.2) requiring smaller tranche', fail: 'Earnings <= 7 days (binary gap risk) OR extreme Beta > 2.2 with poor R/R (< 1:1)' } }
+    };
+
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    let currentData = null;
+    let baselineSnapshot = null;
+    let priceOverridden = false;
+    let activeGateFilter = 'ALL';
+    let expandedParams = new Set();
+
+    // =========================================================================
+    // DOM REFERENCES
+    // =========================================================================
+    const searchForm = document.getElementById('search-form');
+    const tickerInput = document.getElementById('ticker-input');
+    const analyzeBtn = document.getElementById('analyze-btn');
+    const btnSpinner = document.getElementById('btn-spinner');
+    const btnText = document.getElementById('btn-text');
+    const statusBanner = document.getElementById('status-banner');
+    const statusText = document.getElementById('status-text');
+    const statusActionBtn = document.getElementById('status-action-btn');
+    const loadingView = document.getElementById('loading-view');
+    const dashboardView = document.getElementById('dashboard-view');
+    const emptyState = document.getElementById('empty-state');
+    const resetOverridesBtn = document.getElementById('reset-overrides-btn');
+    const overrideIndicator = document.getElementById('override-indicator');
+    const priceOverrideForm = document.getElementById('price-override-form');
+    const livePriceInput = document.getElementById('live-price-input');
+    const toggleAuditBtn = document.getElementById('toggle-audit-btn');
+    const auditLogPanel = document.getElementById('audit-log-panel');
+    const auditChevron = document.getElementById('audit-chevron');
+    const viewAllGatesBtn = document.getElementById('view-all-gates-btn');
+    const expandAllBtn = document.getElementById('expand-all-btn');
+    const exportMdBtn = document.getElementById('export-md-btn');
+
+    // Modals
+    const settingsModal = document.getElementById('settings-modal');
+    const openSettingsBtn = document.getElementById('open-settings-btn');
+    const closeSettingsBtn = document.getElementById('close-settings-btn');
+    const cancelSettingsBtn = document.getElementById('cancel-settings-btn');
+    const settingsForm = document.getElementById('settings-form');
+    const apiKeyInput = document.getElementById('api-key-input');
+    const modelSelect = document.getElementById('model-select');
+    const singlePassCheckbox = document.getElementById('single-pass-checkbox');
+    const autoFallbackCheckbox = document.getElementById('auto-fallback-checkbox');
+    const clearKeyBtn = document.getElementById('clear-key-btn');
+    const apiKeyDot = document.getElementById('api-key-dot');
+
+    const rubricModal = document.getElementById('rubric-modal');
+    const openRubricBtn = document.getElementById('open-rubric-btn');
+    const closeRubricBtn = document.getElementById('close-rubric-btn');
+
+    // =========================================================================
+    // API KEY & MODEL MANAGEMENT
+    // =========================================================================
+    function getStoredApiKey() {
+      try {
+        const saved = (localStorage.getItem(STORAGE_KEY_API) || '').trim();
+        if (saved) return saved;
+      } catch (_) {}
+      if (typeof window.__GEMINI_API_KEY__ === 'string' && window.__GEMINI_API_KEY__.trim()) {
+        return window.__GEMINI_API_KEY__.trim();
+      }
+      return '';
+    }
+
+    function getStoredModel() {
+      try {
+        return localStorage.getItem(STORAGE_KEY_MODEL) || DEFAULT_MODEL;
+      } catch (_) {
+        return DEFAULT_MODEL;
+      }
+    }
+
+    function isSinglePassEnabled() {
+      try {
+        return localStorage.getItem(STORAGE_KEY_SINGLE_PASS) === 'true';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function isAutoFallbackEnabled() {
+      try {
+        const val = localStorage.getItem(STORAGE_KEY_AUTO_FALLBACK);
+        return val === null ? true : val === 'true';
+      } catch (_) {
+        return true;
+      }
+    }
+
+    function readCachedAnalysis(ticker) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_CACHE_PREFIX + ticker);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.savedAt || !parsed.data) return null;
+        if (Date.now() - parsed.savedAt > CACHE_TTL_MS) return null;
+        return parsed;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function writeCachedAnalysis(ticker, data, modelUsed) {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY_CACHE_PREFIX + ticker,
+          JSON.stringify({ savedAt: Date.now(), modelUsed, data })
+        );
+      } catch (_) {}
+    }
+
+    function updateApiKeyIndicator() {
+      const hasKey = Boolean(getStoredApiKey());
+      apiKeyDot.className = 'h-2 w-2 rounded-full ' + (hasKey ? 'bg-emerald-400' : 'bg-amber-400');
+      openSettingsBtn.title = hasKey
+        ? `Gemini API Key configured (${getStoredModel()})`
+        : 'No API Key saved — click to configure for standalone browser use';
+    }
+
+    function openSettingsModal() {
+      try {
+        apiKeyInput.value = localStorage.getItem(STORAGE_KEY_API) || '';
+      } catch (_) {
+        apiKeyInput.value = '';
+      }
+      modelSelect.value = getStoredModel();
+      singlePassCheckbox.checked = isSinglePassEnabled();
+      autoFallbackCheckbox.checked = isAutoFallbackEnabled();
+      settingsModal.classList.remove('hidden');
+      setTimeout(() => apiKeyInput.focus(), 50);
+    }
+
+    function closeSettingsModal() {
+      settingsModal.classList.add('hidden');
+    }
+
+    openSettingsBtn.addEventListener('click', openSettingsModal);
+    closeSettingsBtn.addEventListener('click', closeSettingsModal);
+    cancelSettingsBtn.addEventListener('click', closeSettingsModal);
+    settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) closeSettingsModal(); });
+
+    settingsForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      try {
+        const key = apiKeyInput.value.trim();
+        if (key) localStorage.setItem(STORAGE_KEY_API, key);
+        else localStorage.removeItem(STORAGE_KEY_API);
+        localStorage.setItem(STORAGE_KEY_MODEL, modelSelect.value);
+        localStorage.setItem(STORAGE_KEY_SINGLE_PASS, String(singlePassCheckbox.checked));
+        localStorage.setItem(STORAGE_KEY_AUTO_FALLBACK, String(autoFallbackCheckbox.checked));
+      } catch (_) {}
+      updateApiKeyIndicator();
+      closeSettingsModal();
+      showStatus(`Settings saved (${getStoredModel()}${singlePassCheckbox.checked ? ' · 1-Pass' : ''}). Ready to analyze.`, 'info');
+    });
+
+    clearKeyBtn.addEventListener('click', () => {
+      try { localStorage.removeItem(STORAGE_KEY_API); } catch (_) {}
+      apiKeyInput.value = '';
+      updateApiKeyIndicator();
+      showStatus('Saved API key cleared from this browser.', 'info');
+    });
+
+    openRubricBtn.addEventListener('click', () => rubricModal.classList.remove('hidden'));
+    closeRubricBtn.addEventListener('click', () => rubricModal.classList.add('hidden'));
+    rubricModal.addEventListener('click', (e) => { if (e.target === rubricModal) rubricModal.classList.add('hidden'); });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeSettingsModal();
+        rubricModal.classList.add('hidden');
+      }
+    });
+
+    updateApiKeyIndicator();
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    searchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const ticker = tickerInput.value.trim().toUpperCase();
+      if (!ticker) {
+        showStatus('Please enter a valid stock ticker symbol.', 'error');
+        return;
+      }
+      analyzeStock(ticker);
+    });
+
+    document.querySelectorAll('.chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ticker = btn.getAttribute('data-ticker');
+        tickerInput.value = ticker;
+        analyzeStock(ticker);
+      });
+    });
+
+    resetOverridesBtn.addEventListener('click', () => {
+      if (!baselineSnapshot) return;
+      currentData = JSON.parse(JSON.stringify(baselineSnapshot));
+      priceOverridden = false;
+      livePriceInput.value = '';
+      hideStatus();
+      renderDashboard();
+    });
+
+    toggleAuditBtn.addEventListener('click', () => {
+      const isHidden = auditLogPanel.classList.toggle('hidden');
+      auditChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+    });
+
+    viewAllGatesBtn.addEventListener('click', () => {
+      activeGateFilter = 'ALL';
+      renderDashboard();
+    });
+
+    expandAllBtn.addEventListener('click', () => {
+      if (!currentData) return;
+      const visibleIds = getVisibleParameterIds();
+      const allOpen = visibleIds.every((id) => expandedParams.has(id));
+      if (allOpen) visibleIds.forEach((id) => expandedParams.delete(id));
+      else visibleIds.forEach((id) => expandedParams.add(id));
+      renderDashboard();
+    });
+
+    exportMdBtn.addEventListener('click', () => {
+      if (!currentData) return;
+      exportMarkdownMemo();
+    });
+
+    priceOverrideForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!currentData) return;
+      const newPrice = parseFloat(livePriceInput.value);
+      if (!Number.isFinite(newPrice) || newPrice <= 0) {
+        showStatus('Please enter a valid positive price to recalculate.', 'error');
+        return;
+      }
+      hideStatus();
+      applyManualPrice(newPrice);
+      priceOverridden = true;
+      renderDashboard();
+    });
+
+    // =========================================================================
+    // HELPERS: CURRENCY, SAFE URLS, SECTOR LENS, TRADING-DAY FRESHNESS
+    // =========================================================================
+    function formatMoney(amount, symbol = '$') {
+      if (!Number.isFinite(amount)) return 'N/A';
+      const decimals = Math.abs(amount) >= 1000 ? 0 : 2;
+      return `${symbol}${amount.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+    }
+
+    function isSafeHttpUrl(raw) {
+      if (!raw || typeof raw !== 'string') return false;
+      try {
+        const parsed = new URL(raw);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getParamMeta(id, lensKey) {
+      const base = BASE_PARAMS[id] || { gate: 1, title: `Parameter ${id}`, rubric: { pass: '—', watch: '—', fail: '—' } };
+      const lens = SECTOR_LENSES[lensKey] || SECTOR_LENSES.CORPORATE;
+      return {
+        gate: base.gate,
+        critical: Boolean(base.critical),
+        title: lens.paramOverrides[id] || base.title,
+        rubric: lens.rubricOverrides[id] || base.rubric
+      };
+    }
+
+    function normalizeLensKey(raw) {
+      const k = String(raw || '').toUpperCase().replace(/[\s/-]+/g, '_');
+      if (SECTOR_LENSES[k]) return k;
+      if (k.includes('BANK') || k.includes('FINANC') || k.includes('INSUR')) return 'BANK_FINANCIAL';
+      if (k.includes('REIT') || k.includes('REAL_ESTATE')) return 'REIT';
+      if (k.includes('SEMI') || k.includes('CYCL')) return 'CYCLICAL_SEMI';
+      if (k.includes('GROWTH') || k.includes('UNPROFIT') || k.includes('BIOTECH')) return 'HIGH_GROWTH';
+      return 'CORPORATE';
+    }
+
+    function daysBetweenISO(isoDateStr, refDate) {
+      if (!isoDateStr || !/^\d{4}-\d{2}-\d{2}/.test(String(isoDateStr))) return null;
+      const d = new Date(String(isoDateStr).slice(0, 10) + 'T12:00:00Z');
+      if (Number.isNaN(d.getTime())) return null;
+      const diffMs = refDate.getTime() - d.getTime();
+      return Math.round(diffMs / 86400000);
+    }
+
+    // Counts weekdays (Mon-Fri) elapsed between quote date and reference date
+    function tradingDaysBetweenISO(isoDateStr, refDate) {
+      if (!isoDateStr || !/^\d{4}-\d{2}-\d{2}/.test(String(isoDateStr))) return null;
+      const start = new Date(String(isoDateStr).slice(0, 10) + 'T12:00:00Z');
+      if (Number.isNaN(start.getTime())) return null;
+      const end = new Date(refDate.toISOString().slice(0, 10) + 'T12:00:00Z');
+      if (start >= end) return 0;
+
+      let count = 0;
+      const cursor = new Date(start.getTime());
+      while (cursor < end) {
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+        const day = cursor.getUTCDay();
+        if (day !== 0 && day !== 6) count++;
+      }
+      return count;
+    }
+
+    function evaluateFreshness(quote, parsed, now) {
+      const flags = [];
+      const tradingAge = tradingDaysBetweenISO(quote.quoteDateISO, now);
+
+      if (tradingAge === null) {
+        flags.push('Quote date could not be parsed in ISO format (YYYY-MM-DD) — verify live quote on broker.');
+      } else if (tradingAge > 3) {
+        flags.push(`Quote date (${quote.quoteDateISO}) is ${tradingAge} trading days old (> 3 trading-day limit).`);
+      } else if (tradingAge > 1) {
+        flags.push(`Quote date (${quote.quoteDateISO}) is ${tradingAge} trading days old (> 1 trading-day threshold) — verify current session price.`);
+      }
+
+      const sourcesChecked = Array.isArray(quote.sourcesChecked) ? quote.sourcesChecked.filter(Boolean) : [];
+      if (sourcesChecked.length < 2) {
+        flags.push('Fewer than 2 independent market sources were cited in Pass 1 cross-check.');
+      }
+
+      const filingAge = daysBetweenISO(parsed.latestFilingDateISO, now);
+      if (filingAge === null) {
+        flags.push('Latest SEC filing / earnings release date was not explicitly verified.');
+      } else if (filingAge > 135) {
+        flags.push(`Latest cited filing (${parsed.latestFilingDateISO}, ${parsed.latestFilingPeriod || 'period'}) is ${filingAge} days old — check if a newer quarter was released.`);
+      }
+
+      if (Array.isArray(parsed.staleFlags)) {
+        parsed.staleFlags.forEach((f) => {
+          const clean = String(f || '').trim();
+          if (clean) flags.push(clean);
+        });
+      }
+
+      let level = 'VERIFIED CURRENT';
+      if ((tradingAge !== null && tradingAge > 3) || (quote.confidence || '').toUpperCase().includes('STALE') || flags.length >= 2) {
+        level = 'STALE DATA FLAGGED';
+      } else if ((tradingAge !== null && tradingAge > 1) || flags.length === 1) {
+        level = 'VERIFY / STALE';
+      }
+
+      return { level, flags, tradingAge, filingAge };
+    }
+
+    function computeEarningsProximity(isoDateStr, displayStr, timingStr) {
+      const now = new Date();
+      if (isoDateStr && /^\d{4}-\d{2}-\d{2}/.test(String(isoDateStr))) {
+        const target = new Date(String(isoDateStr).slice(0, 10) + 'T16:00:00Z');
+        if (!Number.isNaN(target.getTime())) {
+          const daysAway = Math.ceil((target.getTime() - now.getTime()) / 86400000);
+          const timing = timingStr && timingStr !== 'TBD' ? ` ${timingStr}` : '';
+          const labelDate = displayStr || String(isoDateStr).slice(0, 10);
+          if (daysAway >= 0 && daysAway <= 7) {
+            return { text: `Earnings in ${daysAway}d (${labelDate}${timing}) · BINARY RISK`, style: 'bg-rose-500/15 text-rose-300 border-rose-500/40' };
+          }
+          if (daysAway > 7 && daysAway <= 14) {
+            return { text: `Earnings in ${daysAway}d (${labelDate}${timing}) · CAUTION`, style: 'bg-amber-500/15 text-amber-300 border-amber-500/40' };
+          }
+          if (daysAway > 14) {
+            return { text: `Next Earnings: ${labelDate}${timing} (${daysAway}d)`, style: 'bg-slate-900 text-slate-300 border-slate-700/80' };
+          }
+        }
+      }
+      return {
+        text: displayStr ? `Next Earnings: ${displayStr}` : 'Next Earnings: Verify Calendar',
+        style: 'bg-slate-900 text-slate-400 border-slate-800'
+      };
+    }
+
+    function extractGroundingSources(candidate) {
+      const raw = [];
+      const meta = candidate?.groundingMetadata;
+      if (meta?.groundingChunks && Array.isArray(meta.groundingChunks)) {
+        meta.groundingChunks.forEach((c) => {
+          if (c?.web?.uri) raw.push({ uri: c.web.uri, title: c.web.title || c.web.uri });
+        });
+      }
+      if (meta?.groundingAttributions && Array.isArray(meta.groundingAttributions)) {
+        meta.groundingAttributions.forEach((a) => {
+          if (a?.web?.uri) raw.push({ uri: a.web.uri, title: a.web.title || a.web.uri });
+        });
+      }
+      return raw.filter((s) => isSafeHttpUrl(s.uri));
+    }
+
+    // =========================================================================
+    // MANUAL PRICE OVERRIDE (RECALCULATES P/E, MAs, 52W BAR & FLAGS R/R)
+    // =========================================================================
+    function applyManualPrice(newPrice) {
+      const sym = currentData.currencySymbol || '$';
+      currentData.livePrice = newPrice;
+      currentData.priceDisplay = formatMoney(newPrice, sym);
+      currentData.verification.session = 'MANUAL OVERRIDE';
+      currentData.verification.timestamp = `Broker input (${new Date().toLocaleTimeString()})`;
+
+      // Recalculate Param 11 (Valuation) if forwardEps exists
+      const p11 = currentData.parameters.find((p) => Number(p.id) === 11);
+      const fwdEps = currentData.numericMetrics?.forwardEps || 0;
+      const histPe = currentData.numericMetrics?.histAvgPe || 0;
+      if (p11 && fwdEps > 0 && currentData.sectorLens !== 'REIT' && currentData.sectorLens !== 'HIGH_GROWTH') {
+        const fwdPe = newPrice / fwdEps;
+        p11.metric = `Fwd P/E: ${fwdPe.toFixed(1)}x` + (histPe > 0 ? ` (5Y Avg: ${histPe.toFixed(1)}x)` : '');
+        if (histPe > 0) {
+          if (fwdPe <= histPe * 1.05) p11.status = 'PASS';
+          else if (fwdPe <= histPe * 1.25) p11.status = 'WATCH';
+          else p11.status = 'FAIL';
+        }
+        p11.takeaway = `Recalculated at ${formatMoney(newPrice, sym)}: Fwd P/E ${fwdPe.toFixed(1)}x` + (histPe > 0 ? ` vs. 5Y avg ${histPe.toFixed(1)}x.` : '.');
+        p11.rationale = `Manual price override applied (${formatMoney(newPrice, sym)} / Forward EPS ${formatMoney(fwdEps, sym)} = ${fwdPe.toFixed(1)}x).` +
+          (histPe > 0 ? ` Compared against 5-year historical average multiple of ${histPe.toFixed(1)}x (PASS <= 1.05x, WATCH <= 1.25x, FAIL > 1.25x).` : '');
+      }
+
+      // Recalculate Param 14 (Price vs. 100D & 200D MA — WITH >35% UPPER-EXTENSION CAP)
+      const p14 = currentData.parameters.find((p) => Number(p.id) === 14);
+      const ma100 = currentData.numericMetrics?.ma100 || 0;
+      const ma200 = currentData.numericMetrics?.ma200 || 0;
+      if (p14 && (ma100 > 0 || ma200 > 0)) {
+        const pct100 = ma100 > 0 ? ((newPrice - ma100) / ma100) * 100 : null;
+        const pct200 = ma200 > 0 ? ((newPrice - ma200) / ma200) * 100 : null;
+        const fmtPct = (v) => v === null ? 'N/A' : `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`;
+
+        p14.metric = `100D: ${ma100 > 0 ? formatMoney(ma100, sym) : 'N/A'} (${fmtPct(pct100)}) · 200D: ${ma200 > 0 ? formatMoney(ma200, sym) : 'N/A'} (${fmtPct(pct200)})`;
+
+        if (ma100 > 0 && ma200 > 0) {
+          if (pct200 > 35) {
+            p14.status = 'WATCH';
+            p14.takeaway = `Overextended at ${fmtPct(pct200)} above 200D MA (>35% cap) — avoid chasing.`;
+            p14.rationale = `Manual price ${formatMoney(newPrice, sym)} is ${fmtPct(pct200)} above the 200D MA (${formatMoney(ma200, sym)}), breaching the +35% upper-extension cap. Institutional discipline downgrades parabolically extended entries to WATCH until mean reversion.`;
+            p14.redFlag = `Extended ${fmtPct(pct200)} above 200D MA (>35% cap); pullback risk elevated.`;
+          } else if (newPrice >= ma200 && newPrice >= ma100 * 0.96) {
+            p14.status = 'PASS';
+            p14.takeaway = `Constructive trend: ${fmtPct(pct100)} vs 100D MA and ${fmtPct(pct200)} vs 200D MA.`;
+            p14.rationale = `Manual price ${formatMoney(newPrice, sym)} holds above the 200D MA (${formatMoney(ma200, sym)}) and within 4% of or above the 100D MA (${formatMoney(ma100, sym)}) without breaching the +35% overextension ceiling.`;
+            p14.redFlag = '';
+          } else if (newPrice >= ma200 * 0.92) {
+            p14.status = 'WATCH';
+            p14.takeaway = `Testing support: ${fmtPct(pct100)} vs 100D MA and ${fmtPct(pct200)} vs 200D MA.`;
+            p14.rationale = `Manual price ${formatMoney(newPrice, sym)} has slipped below the 100D MA threshold or slightly below the 200D MA, staying within the 92%–100% 200D MA watch zone.`;
+            p14.redFlag = '';
+          } else {
+            p14.status = 'FAIL';
+            p14.takeaway = `Broken trend: ${fmtPct(pct200)} below 200D MA (<92% floor).`;
+            p14.rationale = `Manual price ${formatMoney(newPrice, sym)} sits more than 8% below the 200D MA (${formatMoney(ma200, sym)}), signaling a broken primary trend and institutional distribution.`;
+            p14.redFlag = `Trading ${fmtPct(pct200)} below 200D MA — broken primary trend.`;
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // HARDENED SCORING & VERDICT ENGINE
+    // =========================================================================
+    function statusPoints(status) {
+      if (status === 'PASS') return 1;
+      if (status === 'WATCH') return 0.5;
+      return 0;
+    }
+
+    function computeScores(parameters) {
+      const byId = Object.fromEntries(parameters.map((p) => [Number(p.id), p]));
+      const gateResults = {};
+      let totalPts = 0;
+      let totalMax = 0;
+
+      for (const [gateNumStr, meta] of Object.entries(GATE_META)) {
+        const gateNum = Number(gateNumStr);
+        const items = meta.ids.map((id) => byId[id]).filter(Boolean);
+        const pts = items.reduce((sum, p) => sum + statusPoints(p.status), 0);
+        const max = items.length;
+        const pct = max > 0 ? Math.round((pts / max) * 100) : 0;
+        const failCount = items.filter((p) => p.status === 'FAIL').length;
+
+        let state = 'PASS';
+        let vetoNote = '';
+
+        if (gateNum === 2) {
+          const criticalFails = items.filter((p) => CRITICAL_SURVIVAL_IDS.includes(Number(p.id)) && p.status === 'FAIL');
+          if (criticalFails.length > 0) {
+            state = 'FAIL';
+            vetoNote = 'Critical Survival Veto';
+          } else if (failCount >= 2) {
+            state = 'FAIL';
+            vetoNote = '>=2 Gate 2 FAILs';
+          } else if (failCount >= 1 && pct < 60) {
+            state = 'FAIL';
+          } else if (pct < 75 || failCount >= 1) {
+            state = 'WATCH';
+          }
+        } else {
+          if (failCount >= 2 || (failCount >= 1 && pct < 60)) {
+            state = 'FAIL';
+          } else if (pct < 75 || failCount >= 1) {
+            state = 'WATCH';
+          }
+        }
+
+        gateResults[gateNum] = { pts, max, pct, state, failCount, vetoNote };
+        totalPts += pts;
+        totalMax += max;
+      }
+
+      const overallScore = totalMax > 0 ? Math.round((totalPts / totalMax) * 100) : 0;
+      const g1 = gateResults[1];
+      const g2 = gateResults[2];
+      const g3 = gateResults[3];
+      const g4 = gateResults[4];
+
+      let verdict = 'HOLD / WAIT';
+      let reason = '';
+
+      if (g1.state === 'FAIL' || g2.state === 'FAIL' || overallScore < 50) {
+        verdict = 'DO NOT BUY';
+        if (g2.state === 'FAIL') {
+          reason = g2.vetoNote ? `Gate 2 Veto: ${g2.vetoNote}` : 'Gate 2 Financial Quality FAIL';
+        } else if (g1.state === 'FAIL') {
+          reason = 'Gate 1 Business / Governance FAIL';
+        } else {
+          reason = 'Overall Score < 50';
+        }
+      } else if (g4.state === 'FAIL') {
+        verdict = 'HOLD / WAIT';
+        reason = 'Capped by Gate 4 Technicals FAIL';
+      } else if (overallScore >= 75 && g1.state === 'PASS' && g2.state === 'PASS' && g3.state !== 'FAIL' && g4.state !== 'FAIL') {
+        verdict = 'BUY';
+        reason = '';
+      } else {
+        verdict = 'HOLD / WAIT';
+        if (g3.state === 'FAIL') reason = 'Gate 3 Valuation / Revisions FAIL';
+        else if (overallScore < 75) reason = 'Score below 75 BUY threshold';
+      }
+
+      return { overallScore, gateResults, verdict, reason };
+    }
+
+    function hasAnyManualOverride() {
+      if (!currentData || !baselineSnapshot) return false;
+      if (priceOverridden) return true;
+      return currentData.parameters.some((p) => {
+        const base = baselineSnapshot.parameters.find((b) => Number(b.id) === Number(p.id));
+        return base && base.status !== p.status;
+      });
+    }
+
+    // =========================================================================
+    // NETWORK LAYER (FAIL-FAST ON 4XX + MODEL-AWARE ERRORS + TIMEOUT)
+    // =========================================================================
+    class NonRetryableApiError extends Error {
+      constructor(message, status, model, isQuotaExhausted = false) {
+        super(message);
+        this.name = 'NonRetryableApiError';
+        this.status = status;
+        this.model = model;
+        this.isQuotaExhausted = isQuotaExhausted;
+      }
+    }
+
+    function isQuotaExhaustedMessage(msg) {
+      return /exceeded your current quota|resource_exhausted|billing|check your plan/i.test(String(msg || ''));
+    }
+
+    async function fetchWithRetry(url, options, modelName, maxRetries = 2) {
+      let delay = 1500;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 65000);
+        try {
+          const res = await fetch(url, { ...options, signal: controller.signal });
+          clearTimeout(timeoutId);
+          if (res.ok) return res;
+
+          let apiMsg = `HTTP ${res.status}`;
+          try {
+            const errJson = await res.json();
+            if (errJson?.error?.message) apiMsg = errJson.error.message;
+          } catch (_) {}
+
+          const quotaHit = res.status === 429 && isQuotaExhaustedMessage(apiMsg);
+          if (quotaHit) {
+            throw new NonRetryableApiError(
+              `Gemini API Error [HTTP 429 · Model: ${modelName}]: ${apiMsg}`,
+              res.status,
+              modelName,
+              true
+            );
+          }
+
+          if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+            throw new NonRetryableApiError(`Gemini API Error [HTTP ${res.status} · Model: ${modelName}]: ${apiMsg}`, res.status, modelName, false);
+          }
+
+          if (attempt < maxRetries) {
+            await new Promise((r) => setTimeout(r, delay));
+            delay *= 2;
+            continue;
+          }
+          throw new Error(`Gemini API Error [HTTP ${res.status} · Model: ${modelName}]: ${apiMsg}`);
+        } catch (err) {
+          clearTimeout(timeoutId);
+          if (err instanceof NonRetryableApiError) throw err;
+          if (attempt === maxRetries) {
+            if (err.name === 'AbortError') {
+              throw new Error(`Request timed out after 65s on model ${modelName}. Please try again.`);
+            }
+            throw err;
+          }
+          await new Promise((r) => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    function extractJson(text) {
+      if (!text || typeof text !== 'string') {
+        throw new Error('Empty response received from Gemini API.');
+      }
+      const cleaned = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+        throw new Error('Model response did not contain a valid JSON object.');
+      }
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    }
+
+    async function runAnalysisForModel(ticker, model, singlePass, now, etStr, utcStr) {
+      const apiKey = getStoredApiKey();
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      // PASS 1: Triple-Check Live Intraday Quote, Previous Close, Technicals & Sector Lens Detection
+      const pass1Prompt = `CURRENT TIMESTAMP: ${etStr} (${utcStr}).
+You are an institutional market data desk executing a TRIPLE-CHECK live quote verification for stock ticker "${ticker}" using Google Search.
+CRITICAL LIVE-PRICE MANDATE (DO NOT RETURN PREVIOUS CLOSE AS CURRENT PRICE):
+1. Search explicitly for "${ticker} live stock price today ${etStr}" and "${ticker} intraday quote".
+2. Distinguish between:
+   - "livePrice": the CURRENT real-time/intraday trading price (or latest pre-market/after-hours trade if outside regular hours). ONLY use previous close if the market is completely closed AND there is no extended-hours trade.
+   - "previousClose": the prior regular session's closing price.
+   - "priceType": "INTRADAY" | "PRE-MARKET" | "AFTER-HOURS" | "LAST CLOSE".
+3. TRIPLE-CHECK livePrice, previousClose, 52-week range, 100-day SMA, 200-day SMA, 14-day RSI, and next earnings date across AT LEAST THREE independent financial sources (e.g., Yahoo Finance, Google Finance, MarketWatch, Nasdaq/NYSE, TradingView, CNBC, StockAnalysis).
+4. Detect the exact trading currency (e.g., "$" for USD, "€" for EUR, "£" for GBP, "¥" for JPY, "HK$" for HKD, "CA$" for CAD).
+5. Classify the company into one sectorLens: "CORPORATE", "BANK_FINANCIAL", "REIT", "CYCLICAL_SEMI", or "HIGH_GROWTH".
+
+Return ONLY a single valid JSON object (no markdown fences or commentary):
+{
+  "ticker": "${ticker}",
+  "companyName": "Full legal company name",
+  "exchange": "Exchange (e.g. NASDAQ, NYSE, LSE, XETRA)",
+  "sector": "GICS Sector / Industry",
+  "sectorLens": "CORPORATE" | "BANK_FINANCIAL" | "REIT" | "CYCLICAL_SEMI" | "HIGH_GROWTH",
+  "currencyCode": "USD",
+  "currencySymbol": "$",
+  "livePrice": 0,
+  "previousClose": 0,
+  "priceType": "INTRADAY" | "PRE-MARKET" | "AFTER-HOURS" | "LAST CLOSE",
+  "dailyChangeDisplay": "+$0.00 (+0.00%)",
+  "dailyChangePct": 0,
+  "quoteDateISO": "YYYY-MM-DD",
+  "timestamp": "Exact quote date, time & timezone",
+  "session": "OPEN" | "CLOSED" | "AFTER-HOURS" | "PRE-MARKET",
+  "confidence": "VERIFIED CURRENT" | "STALE / CHECK BROKER",
+  "low52w": 0,
+  "high52w": 0,
+  "ma100": 0,
+  "ma200": 0,
+  "ma200Slope": "RISING" | "FLAT" | "FALLING",
+  "rsi14": 0,
+  "beta": 0,
+  "nextEarningsDateISO": "YYYY-MM-DD or empty string if unknown",
+  "nextEarningsDisplay": "e.g. Feb 25, 2027",
+  "earningsTiming": "BMO" | "AMC" | "TBD",
+  "trailingPe": 0,
+  "forwardPe": 0,
+  "forwardEps": 0,
+  "histAvgPe": 0,
+  "sourcesChecked": ["Source 1", "Source 2", "Source 3"],
+  "auditNotes": {
+    "price": "Cite exact triple-check across 3+ sources, livePrice vs previousClose, quote timestamp, and any discrepancy.",
+    "mas": "Cite 100D & 200D SMAs, % distance from 200D MA, and slope.",
+    "rsi": "Cite 14-day RSI, beta, and verified next earnings date source.",
+    "pe": "Cite Forward/Trailing P/E (or P/TBV, P/AFFO, EV/NTM Rev for adapted lens) vs 5Y avg."
+  }
+}`;
+
+      updateLoadingStage(1);
+      const res1 = await fetchWithRetry(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: pass1Prompt }] }],
+          tools: [{ googleSearch: {} }]
+        })
+      }, model, 1);
+
+      const data1 = await res1.json();
+      const cand1 = data1.candidates?.[0];
+      const quote = extractJson(cand1?.content?.parts?.map((p) => p.text || '').join('\n') || '{}');
+      const sources1 = extractGroundingSources(cand1);
+
+      const lensKey = normalizeLensKey(quote.sectorLens);
+      const lensMeta = SECTOR_LENSES[lensKey];
+      const sym = (quote.currencySymbol || '$').trim() || '$';
+      const livePrice = Number(quote.livePrice) || 0;
+      const ma100 = Number(quote.ma100) || 0;
+      const ma200 = Number(quote.ma200) || 0;
+      const pctVs200 = (livePrice > 0 && ma200 > 0) ? (((livePrice - ma200) / ma200) * 100).toFixed(1) : 'N/A';
+
+      const rubricBlock = Object.keys(BASE_PARAMS).map((idStr) => {
+        const id = Number(idStr);
+        const pm = getParamMeta(id, lensKey);
+        return `${String(id).padStart(2, '0')}. [G${pm.gate}] ${pm.title}${pm.critical ? ' [CRITICAL SURVIVAL]' : ''}
+    PASS: ${pm.rubric.pass}
+    WATCH: ${pm.rubric.watch}
+    FAIL: ${pm.rubric.fail}`;
+      }).join('\n');
+
+      let parsed = {};
+      let sources2 = [];
+
+      if (singlePass) {
+        // Quota-Saver 1-Pass: reuse Pass 1 quote & grounding without a second API call
+        parsed = {
+          ticker: quote.ticker || ticker,
+          companyName: quote.companyName || ticker,
+          sector: quote.sector || 'Equity',
+          latestFilingType: '1-Pass Mode',
+          latestFilingPeriod: 'Verify 10-Q/10-K',
+          latestFilingDateISO: '',
+          staleFlags: ['1-Pass Quota-Saver mode used: fundamentals & revisions not separately audited in Pass 2.'],
+          thesisSummary: `${quote.companyName || ticker} evaluated in 1-Pass quota-saver mode; verify latest 10-Q/10-K before sizing.`,
+          entryStructure: 'Use staggered tranches and confirm live 10-Q/10-K filings.',
+          riskReward: {
+            bearTarget: 'Verify',
+            baseTarget: 'Verify',
+            bullTarget: 'Verify',
+            rrRatio: '1-Pass Mode',
+            invalidationLevel: ma200 > 0 ? `Close below ${formatMoney(ma200, sym)} (200D MA)` : 'Verify support'
+          },
+          parameters: []
+        };
+      } else {
+        updateLoadingStage(2);
+        const systemPrompt2 = `You are a Senior Institutional Equity Analyst & Stock Broker.
+CURRENT TIMESTAMP: ${etStr} (${utcStr}).
+ACTIVE SECTOR LENS: ${lensKey} (${lensMeta.label}). CURRENCY: ${quote.currencyCode || 'USD'} (${sym}).
+
+Use the Pass 1 verified market data AND run Google Search to audit:
+1. The MOST RECENT quarterly/annual filing (10-Q / 10-K / latest earnings release — REJECT outdated fiscal periods!).
+2. 90-day Wall Street consensus EPS & Revenue estimate revision trajectory.
+3. Gross & Operating margin expansion/compression YoY.
+4. Governance, insider buying/selling, short interest % of float, and regulatory/audit overhangs.
+5. Realistic 12-month Bear / Base / Bull price targets and a clear technical invalidation level.
+
+STRICT SCORING RUBRICS:
+${rubricBlock}
+
+HARD RULES:
+- Return ALL 16 parameters with id 1..16 mapped to Gate 1=[1,2,3,4], Gate 2=[5,6,7,8,9,10], Gate 3=[11,12,13], Gate 4=[14,15,16].
+- Parameter 11 MUST cite Pass 1 valuation multiples (or sector-adapted P/TBV, P/AFFO, EV/NTM Rev, normalized P/E).
+- Parameter 14 MUST cite Price ${formatMoney(livePrice, sym)} vs 100D MA ${formatMoney(ma100, sym)} & 200D MA ${formatMoney(ma200, sym)} (${pctVs200}% vs 200D). If Price is > +35% above 200D MA, status MUST be "WATCH" (never "PASS").
+- Parameter 15 MUST cite 14-Day RSI ${quote.rsi14 || 'N/A'}.
+- Parameter 16 MUST cite Next Earnings Date (${quote.nextEarningsDisplay || quote.nextEarningsDateISO || 'Unknown'}) and Beta (${quote.beta || 'N/A'}).
+- Keep "thesisSummary" to ONE crisp sentence (max 28 words).
+- Keep each parameter's "takeaway" to ONE crisp line (max 18 words) and put deeper institutional detail in "rationale".
+- Flag ANY stale data (>1 trading day for price/technicals, missing recent quarter, or conflicting sources) inside "staleFlags".
+
+Return ONLY a single valid JSON object (no markdown fences):
+{
+  "ticker": "${ticker}",
+  "companyName": "${quote.companyName || ticker}",
+  "sector": "${quote.sector || 'Equity'}",
+  "latestFilingType": "e.g. 10-Q or 10-K or Earnings Release",
+  "latestFilingPeriod": "e.g. Q3 FY2026",
+  "latestFilingDateISO": "YYYY-MM-DD",
+  "staleFlags": [],
+  "thesisSummary": "One crisp institutional sentence summarizing the core thesis.",
+  "entryStructure": "Concise actionable entry plan (tranches, support zones, or wait trigger).",
+  "riskReward": {
+    "bearTarget": "${sym}0",
+    "baseTarget": "${sym}0",
+    "bullTarget": "${sym}0",
+    "rrRatio": "e.g. 2.4 : 1 Bull/Bear",
+    "invalidationLevel": "e.g. Close below ${sym}0 (200D MA / thesis break)"
+  },
+  "auditNotes": {
+    "revisions": "Brief note on 90-day FY1/FY2 EPS & Revenue estimate revision trend.",
+    "debt": "Brief note citing latest filing date, leverage/CET1/runway, and maturity profile.",
+    "governance": "Brief note on short interest %, insider activity, and regulatory/audit check."
+  },
+  "parameters": [
+    {
+      "id": 1,
+      "gate": 1,
+      "status": "PASS" | "WATCH" | "FAIL",
+      "metric": "Ultra-concise key metric readout",
+      "takeaway": "Single crisp 1-line takeaway (max 18 words).",
+      "rationale": "2-3 sentence institutional underwriting rationale citing latest filing figures.",
+      "redFlag": ""
+    }
+  ]
+}`;
+
+        const userQuery2 = `Pass 1 Verified Market Data for ${ticker} (${quote.companyName || ticker}):
+- Sector Lens: ${lensKey} | Currency: ${quote.currencyCode || 'USD'} (${sym})
+- Live Price: ${formatMoney(livePrice, sym)} (${quote.dailyChangeDisplay || '—'}) | Quote Date: ${quote.quoteDateISO || 'N/A'} | Time: ${quote.timestamp || 'N/A'} | Session: ${quote.session || 'N/A'}
+- 52W Range: ${formatMoney(Number(quote.low52w), sym)} - ${formatMoney(Number(quote.high52w), sym)}
+- 100D MA: ${formatMoney(ma100, sym)} | 200D MA: ${formatMoney(ma200, sym)} (${pctVs200}% vs 200D, Slope: ${quote.ma200Slope || 'N/A'})
+- RSI-14: ${quote.rsi14 || 'N/A'} | Beta: ${quote.beta || 'N/A'}
+- Next Earnings: ${quote.nextEarningsDisplay || quote.nextEarningsDateISO || 'Unknown'} (${quote.earningsTiming || 'TBD'})
+- Trailing P/E: ${quote.trailingPe || 'N/A'}x | Forward P/E: ${quote.forwardPe || 'N/A'}x | Fwd EPS: ${quote.forwardEps || 'N/A'} | 5Y Avg P/E: ${quote.histAvgPe || 'N/A'}x
+
+Now perform the full 16-parameter institutional underwriting audit using the latest 10-Q/10-K filings and 90-day consensus revisions.`;
+
+        const res2 = await fetchWithRetry(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: userQuery2 }] }],
+            tools: [{ googleSearch: {} }],
+            systemInstruction: { parts: [{ text: systemPrompt2 }] }
+          })
+        }, model, 1);
+
+        const data2 = await res2.json();
+        const cand2 = data2.candidates?.[0];
+        parsed = extractJson(cand2?.content?.parts?.map((p) => p.text || '').join('\n') || '{}');
+        sources2 = extractGroundingSources(cand2);
+      }
+
+      const seenUris = new Set();
+      const sources = [...sources1, ...sources2].filter((s) => {
+        if (seenUris.has(s.uri)) return false;
+        seenUris.add(s.uri);
+        return true;
+      });
+
+      const rawById = new Map();
+      (Array.isArray(parsed.parameters) ? parsed.parameters : []).forEach((p) => {
+        const id = Number(p.id);
+        if (id >= 1 && id <= 16 && !rawById.has(id)) rawById.set(id, p);
+      });
+
+      const normalizedParams = [];
+      for (let id = 1; id <= 16; id++) {
+        const meta = getParamMeta(id, lensKey);
+        const p = rawById.get(id) || {};
+        let st = String(p.status || '').toUpperCase();
+        if (!['PASS', 'WATCH', 'FAIL'].includes(st)) st = 'WATCH';
+
+        let redFlag = String(p.redFlag || '').trim();
+        if (id === 14 && livePrice > 0 && ma200 > 0) {
+          const dist200 = ((livePrice - ma200) / ma200) * 100;
+          if (dist200 > 35 && st === 'PASS') {
+            st = 'WATCH';
+            if (!redFlag) redFlag = `Overextended +${dist200.toFixed(1)}% above 200D MA (>35% cap).`;
+          }
+        }
+
+        normalizedParams.push({
+          id,
+          gate: meta.gate,
+          status: st,
+          metric: String(p.metric || (id === 14 ? `${formatMoney(livePrice, sym)} vs 200D ${formatMoney(ma200, sym)}` : 'Verify Manually')).trim(),
+          takeaway: String(p.takeaway || p.assessment || 'No summary returned — verify filing manually.').trim(),
+          rationale: String(p.rationale || p.assessment || 'No detailed rationale provided.').trim(),
+          redFlag
+        });
+      }
+
+      const freshness = evaluateFreshness(quote, parsed, now);
+      const priceType = String(quote.priceType || 'LAST CLOSE').toUpperCase();
+      const previousClose = Number(quote.previousClose) || 0;
+      const sessionUpper = String(quote.session || 'CHECK BROKER').toUpperCase();
+      if (sessionUpper === 'OPEN' && priceType === 'LAST CLOSE') {
+        freshness.flags.unshift('Market session is OPEN, but quote returned LAST CLOSE instead of intraday price — confirm live tick on broker.');
+        if (freshness.level === 'VERIFIED CURRENT') freshness.level = 'VERIFY / STALE';
+      }
+      const low52w = Number(quote.low52w) || 0;
+      const high52w = Number(quote.high52w) || 0;
+
+      return {
+        ticker: String(parsed.ticker || quote.ticker || ticker).toUpperCase(),
+        companyName: String(parsed.companyName || quote.companyName || ticker),
+        exchange: String(quote.exchange || ''),
+        sector: String(parsed.sector || quote.sector || 'Equity'),
+        sectorLens: lensKey,
+        currencyCode: String(quote.currencyCode || 'USD').toUpperCase(),
+        currencySymbol: sym,
+        livePrice,
+        previousClose,
+        priceDisplay: livePrice > 0 ? formatMoney(livePrice, sym) : 'N/A',
+        dailyChangeDisplay: String(quote.dailyChangeDisplay || '—'),
+        dailyChangePct: Number.isFinite(Number(quote.dailyChangePct)) ? Number(quote.dailyChangePct) : null,
+        thesisSummary: String(parsed.thesisSummary || 'No thesis summary generated.'),
+        entryStructure: String(parsed.entryStructure || 'Scale in gradually at technical support.'),
+        riskReward: {
+          bearTarget: parsed.riskReward?.bearTarget || '—',
+          baseTarget: parsed.riskReward?.baseTarget || '—',
+          bullTarget: parsed.riskReward?.bullTarget || '—',
+          rrRatio: parsed.riskReward?.rrRatio || 'Verify R/R',
+          invalidationLevel: parsed.riskReward?.invalidationLevel || 'Below 200D MA / thesis break'
+        },
+        numericMetrics: {
+          low52w,
+          high52w,
+          ma100,
+          ma200,
+          ma200Slope: String(quote.ma200Slope || 'N/A'),
+          rsi14: Number(quote.rsi14) || 0,
+          beta: Number(quote.beta) || 0,
+          forwardEps: Number(quote.forwardEps) || (Number(quote.forwardPe) > 0 && livePrice > 0 ? livePrice / Number(quote.forwardPe) : 0),
+          histAvgPe: Number(quote.histAvgPe) || 0,
+          nextEarningsDateISO: String(quote.nextEarningsDateISO || ''),
+          nextEarningsDisplay: String(quote.nextEarningsDisplay || ''),
+          earningsTiming: String(quote.earningsTiming || 'TBD')
+        },
+        verification: {
+          quoteDateISO: String(quote.quoteDateISO || ''),
+          priceType,
+          timestamp: String(quote.timestamp || etStr),
+          session: sessionUpper,
+          filingLabel: [parsed.latestFilingType, parsed.latestFilingPeriod, parsed.latestFilingDateISO].filter(Boolean).join(' · ') || 'Verify Latest 10-Q/10-K',
+          freshnessLevel: freshness.level,
+          staleFlags: freshness.flags,
+          sourcesChecked: Array.isArray(quote.sourcesChecked) ? quote.sourcesChecked.filter(Boolean) : [],
+          auditNotes: {
+            price: quote.auditNotes?.price || 'Cross-checked via Google Search grounding.',
+            mas: quote.auditNotes?.mas || '100D/200D SMAs retrieved from latest indexed market data.',
+            rsi: quote.auditNotes?.rsi || '14-day RSI & earnings date retrieved from latest indexed market data.',
+            pe: [quote.auditNotes?.pe, parsed.auditNotes?.revisions].filter(Boolean).join(' '),
+            debt: parsed.auditNotes?.debt || 'Audited against latest 10-Q/10-K filing.',
+            gov: parsed.auditNotes?.governance || 'Checked insider activity, short interest, and regulatory filings.'
+          }
+        },
+        parameters: normalizedParams,
+        sources
+      };
+    }
+
+    async function analyzeStock(ticker) {
+      setLoading(true);
+      const primaryModel = getStoredModel();
+      const singlePass = isSinglePassEnabled();
+      const autoFallback = isAutoFallbackEnabled();
+
+      const now = new Date();
+      const utcStr = now.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+      const etStr = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York',
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+        hour: '2-digit', minute: '2-digit', timeZoneName: 'short'
+      }).format(now);
+
+      const candidates = [primaryModel];
+      if (autoFallback) {
+        FALLBACK_MODELS.forEach((m) => {
+          if (!candidates.includes(m)) candidates.push(m);
+        });
+      }
+
+      let lastErr = null;
+      let usedFallbackModel = null;
+
+      try {
+        for (let i = 0; i < candidates.length; i++) {
+          const model = candidates[i];
+          try {
+            currentData = await runAnalysisForModel(ticker, model, singlePass, now, etStr, utcStr);
+            if (i > 0) usedFallbackModel = model;
+            lastErr = null;
+            break;
+          } catch (err) {
+            lastErr = err;
+            const canFallback = autoFallback && (err?.status === 429 || err?.status === 404 || err?.isQuotaExhausted);
+            if (canFallback && i < candidates.length - 1) {
+              showStatus(
+                `Quota/model limit on ${model} — retrying automatically with ${candidates[i + 1]}...`,
+                'warn'
+              );
+              continue;
+            }
+            throw err;
+          }
+        }
+
+        if (lastErr || !currentData) throw lastErr || new Error('Analysis failed.');
+
+        writeCachedAnalysis(ticker, currentData, usedFallbackModel || primaryModel);
+        baselineSnapshot = JSON.parse(JSON.stringify(currentData));
+        priceOverridden = false;
+        activeGateFilter = 'ALL';
+        expandedParams.clear();
+        livePriceInput.value = '';
+
+        renderDashboard();
+        if (usedFallbackModel) {
+          showStatus(
+            `Completed using fallback model ${usedFallbackModel} because ${primaryModel} hit HTTP 429 quota.`,
+            'warn',
+            { label: 'AI Studio Quota', onClick: () => window.open('https://aistudio.google.com/rate-limit', '_blank', 'noopener,noreferrer') }
+          );
+        }
+      } catch (err) {
+        console.error(err);
+        const msg = err?.message || `Could not complete two-pass evaluation for ${ticker}.`;
+        const cached = readCachedAnalysis(ticker);
+        const isQuota = err?.status === 429 || err?.isQuotaExhausted || isQuotaExhaustedMessage(msg);
+        const isConfigErr = err?.status === 400 || err?.status === 401 || err?.status === 403 || err?.status === 404 || /api key|model/i.test(msg);
+
+        if (cached) {
+          currentData = JSON.parse(JSON.stringify(cached.data));
+          baselineSnapshot = JSON.parse(JSON.stringify(currentData));
+          priceOverridden = false;
+          renderDashboard();
+          const ageMin = Math.max(1, Math.round((Date.now() - cached.savedAt) / 60000));
+          showStatus(
+            `API quota hit (429). Showing cached ${ticker} report from ${ageMin}m ago (${cached.modelUsed}).`,
+            'warn',
+            { label: 'Rate Limits', onClick: () => window.open('https://aistudio.google.com/rate-limit', '_blank', 'noopener,noreferrer') }
+          );
+        } else if (isQuota) {
+          showStatus(
+            `${msg} — Your Gemini API key has 0/exhausted quota for this model/project. Enable 1-Pass Quota-Saver in Settings, switch projects/billing in Google AI Studio, or wait for quota reset.`,
+            'error',
+            { label: 'Open Rate Limits', onClick: () => window.open('https://aistudio.google.com/rate-limit', '_blank', 'noopener,noreferrer') }
+          );
+        } else if (isConfigErr) {
+          showStatus(
+            `${msg} — Open Settings to verify your Gemini API key and selected model.`,
+            'error',
+            { label: 'Open Settings', onClick: openSettingsModal }
+          );
+        } else {
+          showStatus(msg, 'error');
+        }
+        if (!currentData) emptyState.classList.remove('hidden');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // =========================================================================
+    // UI HELPERS & RENDERING
+    // =========================================================================
+    function showStatus(message, type = 'info', action = null) {
+      const styles = {
+        info: 'bg-slate-900/95 border-slate-700 text-slate-200',
+        error: 'bg-rose-500/10 border-rose-500/35 text-rose-200',
+        warn: 'bg-amber-500/10 border-amber-500/35 text-amber-200'
+      };
+      statusBanner.className = `rounded-xl border px-4 py-3 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 ${styles[type] || styles.info}`;
+      statusText.textContent = message;
+      if (action && action.label && action.onClick) {
+        statusActionBtn.textContent = action.label;
+        statusActionBtn.onclick = action.onClick;
+        statusActionBtn.classList.remove('hidden');
+      } else {
+        statusActionBtn.classList.add('hidden');
+      }
+      statusBanner.classList.remove('hidden');
+    }
+
+    function hideStatus() {
+      statusBanner.classList.add('hidden');
+    }
+
+    function setLoading(isLoading) {
+      analyzeBtn.disabled = isLoading;
+      btnSpinner.classList.toggle('hidden', !isLoading);
+      btnText.textContent = isLoading ? 'Analyzing...' : 'Analyze';
+      if (isLoading) {
+        emptyState.classList.add('hidden');
+        dashboardView.classList.add('hidden');
+        loadingView.classList.remove('hidden');
+        updateLoadingStage(1);
+        hideStatus();
+      } else {
+        loadingView.classList.add('hidden');
+      }
+    }
+
+    function updateLoadingStage(pass) {
+      const stage = document.getElementById('loading-stage');
+      const bar = document.getElementById('loading-bar');
+      if (pass === 1) {
+        stage.textContent = 'Pass 1/2: Cross-checking live quote, 52W range, MAs, RSI, Beta & earnings date across 2+ sources...';
+        bar.style.width = '42%';
+      } else {
+        stage.textContent = 'Pass 2/2: Auditing latest 10-Q/10-K, margins, 90D revisions, solvency & governance...';
+        bar.style.width = '84%';
+      }
+    }
+
+    function getBadgeClasses(status) {
+      if (status === 'PASS') return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35';
+      if (status === 'WATCH') return 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+      return 'bg-rose-500/15 text-rose-300 border-rose-500/35';
+    }
+
+    function getVisibleParameterIds() {
+      if (activeGateFilter === 'ALL') return Object.keys(BASE_PARAMS).map(Number);
+      return GATE_META[activeGateFilter]?.ids || [];
+    }
+
+    function renderDashboard() {
+      if (!currentData) return;
+      const { overallScore, gateResults, verdict, reason } = computeScores(currentData.parameters);
+      const lensMeta = SECTOR_LENSES[currentData.sectorLens] || SECTOR_LENSES.CORPORATE;
+      const sym = currentData.currencySymbol || '$';
+
+      // 1. Hero Identity & Price
+      document.getElementById('out-ticker').textContent = currentData.ticker;
+      document.getElementById('out-company').textContent = currentData.companyName;
+      document.getElementById('out-sector').textContent = currentData.sector;
+      document.getElementById('out-lens-badge').textContent = lensMeta.label;
+      document.getElementById('out-price').textContent = currentData.priceDisplay;
+      document.getElementById('override-currency-prefix').textContent = sym;
+      document.getElementById('out-score').textContent = overallScore;
+      document.getElementById('out-thesis').textContent = currentData.thesisSummary;
+      document.getElementById('out-entry').textContent = currentData.entryStructure;
+
+      const dcEl = document.getElementById('out-daily-change');
+      dcEl.textContent = currentData.dailyChangeDisplay || '—';
+      let dcSign = 0;
+      if (typeof currentData.dailyChangePct === 'number' && !Number.isNaN(currentData.dailyChangePct)) {
+        dcSign = currentData.dailyChangePct > 0 ? 1 : currentData.dailyChangePct < 0 ? -1 : 0;
+      } else {
+        const m = String(currentData.dailyChangeDisplay || '').match(/([+-])\s*[\d$€£¥]/);
+        if (m) dcSign = m[1] === '+' ? 1 : -1;
+      }
+      dcEl.className = 'font-mono text-xs font-semibold px-2 py-0.5 rounded-md tabular-nums ' +
+        (dcSign > 0 ? 'bg-emerald-500/15 text-emerald-300' : dcSign < 0 ? 'bg-rose-500/15 text-rose-300' : 'bg-slate-800 text-slate-300');
+
+      const banner = document.getElementById('verdict-banner');
+      const vBadge = document.getElementById('verdict-badge');
+      const rPill = document.getElementById('verdict-reason-pill');
+      vBadge.textContent = verdict;
+      banner.classList.remove('border-l-emerald-500', 'border-l-amber-500', 'border-l-rose-500');
+      vBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-sm font-bold tracking-wide uppercase border ';
+
+      if (verdict === 'BUY') {
+        banner.classList.add('border-l-emerald-500');
+        vBadge.className += 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
+      } else if (verdict === 'HOLD / WAIT') {
+        banner.classList.add('border-l-amber-500');
+        vBadge.className += 'bg-amber-500/15 text-amber-300 border-amber-500/40';
+      } else {
+        banner.classList.add('border-l-rose-500');
+        vBadge.className += 'bg-rose-500/15 text-rose-300 border-rose-500/40';
+      }
+
+      if (reason) {
+        rPill.textContent = reason;
+        rPill.className = 'px-2.5 py-1 rounded-lg text-xs font-medium border ' +
+          (verdict === 'DO NOT BUY' ? 'bg-rose-500/10 text-rose-300 border-rose-500/30' : 'bg-amber-500/10 text-amber-300 border-amber-500/30');
+        rPill.classList.remove('hidden');
+      } else {
+        rPill.classList.add('hidden');
+      }
+
+      const nm = currentData.numericMetrics || {};
+      const earnInfo = computeEarningsProximity(nm.nextEarningsDateISO, nm.nextEarningsDisplay, nm.earningsTiming);
+      const earnEl = document.getElementById('out-earnings-pill');
+      earnEl.textContent = earnInfo.text;
+      earnEl.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium border ${earnInfo.style}`;
+
+      document.getElementById('out-beta-pill').textContent = nm.beta > 0 ? `Beta: ${nm.beta.toFixed(2)}` : 'Beta: N/A';
+
+      const overridden = hasAnyManualOverride();
+      overrideIndicator.classList.toggle('hidden', !overridden);
+      resetOverridesBtn.classList.toggle('hidden', !overridden);
+
+      // Risk/Reward & Staleness Warning Badge on Price Override
+      const rr = currentData.riskReward || {};
+      document.getElementById('out-bear').textContent = `Bear: ${rr.bearTarget || '—'}`;
+      document.getElementById('out-invalidation').textContent = `Invalidation: ${rr.invalidationLevel || '—'}`;
+      document.getElementById('out-base-bull').textContent = `Base ${rr.baseTarget || '—'} · Bull ${rr.bullTarget || '—'}`;
+      document.getElementById('out-rr-ratio').textContent = `Skew: ${rr.rrRatio || '—'}`;
+      document.getElementById('rr-stale-badge').classList.toggle('hidden', !priceOverridden);
+
+      // 52W Range Bar (recalculated dynamically on price override)
+      const low52 = nm.low52w || 0;
+      const high52 = nm.high52w || 0;
+      if (low52 > 0 && high52 > low52 && currentData.livePrice > 0) {
+        const pctPos = Math.max(0, Math.min(100, Math.round(((currentData.livePrice - low52) / (high52 - low52)) * 100)));
+        document.getElementById('out-52w-pct').textContent = `${pctPos}% of range`;
+        document.getElementById('out-52w-bar').style.width = `${pctPos}%`;
+        document.getElementById('out-52w').textContent = `${formatMoney(low52, sym)} — ${formatMoney(high52, sym)}`;
+      } else {
+        document.getElementById('out-52w-pct').textContent = '—';
+        document.getElementById('out-52w-bar').style.width = '0%';
+        document.getElementById('out-52w').textContent = '52W range unavailable';
+      }
+
+      // 2. Render 4-Gate Summary Strip
+      const strip = document.getElementById('gate-summary-strip');
+      strip.innerHTML = [1, 2, 3, 4].map((g) => {
+        const meta = GATE_META[g];
+        const gr = gateResults[g];
+        const isSelected = activeGateFilter === g;
+        const barColor = gr.state === 'PASS' ? 'bg-emerald-400' : gr.state === 'WATCH' ? 'bg-amber-400' : 'bg-rose-400';
+        const ringClass = isSelected ? 'ring-2 ring-emerald-400/70 border-emerald-500/50 bg-slate-900/95' : 'hover:border-slate-600/80';
+
+        return `
+          <button type="button" data-gate-tab="${g}" class="gate-tab-btn text-left surface-card rounded-2xl p-4 transition cursor-pointer ${ringClass}">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-semibold text-white truncate">${meta.shortTitle}</span>
+              <span class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${getBadgeClasses(gr.state)}">${gr.state}</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden mb-2">
+              <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${gr.pct}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 tabular-nums">
+              <span>${gr.pct}% (${gr.pts}/${gr.max})</span>
+              <span class="text-[10px] ${gr.vetoNote ? 'text-rose-300 font-semibold' : 'text-slate-500'}">${gr.vetoNote || meta.subtitle}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      viewAllGatesBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium border transition cursor-pointer ' +
+        (activeGateFilter === 'ALL'
+          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+          : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700/80');
+
+      const visibleIds = getVisibleParameterIds();
+      const allOpen = visibleIds.length > 0 && visibleIds.every((id) => expandedParams.has(id));
+      expandAllBtn.textContent = allOpen ? 'Collapse All Details' : 'Expand All Details';
+
+      // 3. Render Compact Expandable Parameter Cards
+      const gatesToShow = activeGateFilter === 'ALL' ? [1, 2, 3, 4] : [activeGateFilter];
+      const gatesContainer = document.getElementById('gates-container');
+
+      gatesContainer.innerHTML = gatesToShow.map((g) => {
+        const meta = GATE_META[g];
+        const gr = gateResults[g];
+        const params = meta.ids
+          .map((id) => currentData.parameters.find((p) => Number(p.id) === id))
+          .filter(Boolean);
+
+        const cardsHtml = params.map((p) => {
+          const pm = getParamMeta(p.id, currentData.sectorLens);
+          const isOpen = expandedParams.has(p.id);
+          const toggleBtn = (st) => {
+            const active = p.status === st;
+            const activeStyle = st === 'PASS'
+              ? 'bg-emerald-500 text-slate-950 font-bold'
+              : st === 'WATCH'
+                ? 'bg-amber-400 text-slate-950 font-bold'
+                : 'bg-rose-500 text-white font-bold';
+            const inactiveStyle = 'text-slate-400 hover:text-white hover:bg-slate-800';
+            return `<button type="button" data-param-id="${p.id}" data-status="${st}"
+              class="override-btn px-2 py-0.5 rounded-md text-[10px] font-mono tracking-wide transition cursor-pointer ${active ? activeStyle : inactiveStyle}">
+              ${st}
+            </button>`;
+          };
+
+          return `
+            <article class="surface-card rounded-2xl p-4 flex flex-col justify-between transition hover:border-slate-700/90 ${p.redFlag ? 'border-rose-500/25' : ''}">
+              <div>
+                <div class="flex items-start justify-between gap-2.5">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[10px] font-mono text-slate-500">${String(p.id).padStart(2, '0')}</span>
+                      ${pm.critical ? '<span class="px-1.5 py-0.2 rounded text-[9px] font-mono font-semibold uppercase bg-rose-500/12 text-rose-300 border border-rose-500/25">Survival</span>' : ''}
+                    </div>
+                    <h3 class="text-sm font-semibold text-white leading-snug mt-0.5">${escapeHtml(pm.title)}</h3>
+                  </div>
+
+                  <div class="shrink-0 inline-flex gap-0.5 bg-slate-950/90 p-0.5 rounded-lg border border-slate-800">
+                    ${toggleBtn('PASS')}
+                    ${toggleBtn('WATCH')}
+                    ${toggleBtn('FAIL')}
+                  </div>
+                </div>
+
+                <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                  <span class="inline-flex items-center rounded-lg bg-slate-950/90 border border-slate-800 px-2.5 py-1 font-mono text-xs font-medium text-slate-200 tabular-nums">
+                    ${escapeHtml(p.metric)}
+                  </span>
+                  ${p.redFlag ? `
+                    <span class="inline-flex items-center gap-1 rounded-lg bg-rose-500/12 border border-rose-500/30 px-2 py-0.5 text-[10px] font-medium text-rose-300">
+                      <span class="h-1.5 w-1.5 rounded-full bg-rose-400"></span>Red Flag
+                    </span>
+                  ` : ''}
+                </div>
+
+                <p class="mt-2.5 text-xs text-slate-300 leading-relaxed ${isOpen ? '' : 'line-clamp-2'}">
+                  ${escapeHtml(p.takeaway)}
+                </p>
+              </div>
+
+              <div class="mt-3 pt-2.5 border-t border-slate-800/70">
+                <button type="button" data-expand-id="${p.id}" class="expand-card-btn w-full flex items-center justify-between text-[11px] font-medium text-slate-400 hover:text-emerald-300 transition cursor-pointer">
+                  <span>${isOpen ? 'Hide Institutional Rationale &amp; Rubric' : 'Details &amp; Scoring Rubric'}</span>
+                  <svg class="w-3.5 h-3.5 transition-transform ${isOpen ? 'rotate-180 text-emerald-400' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                  </svg>
+                </button>
+
+                ${isOpen ? `
+                  <div class="mt-3 space-y-2.5 text-xs">
+                    <div class="surface-subtle rounded-xl p-3 text-slate-300 leading-relaxed">
+                      <div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">Institutional Rationale</div>
+                      ${escapeHtml(p.rationale)}
+                    </div>
+
+                    ${p.redFlag ? `
+                      <div class="rounded-xl bg-rose-500/10 border border-rose-500/30 p-2.5 text-rose-200 leading-snug">
+                        <strong class="font-semibold text-rose-300">Red Flag:</strong> ${escapeHtml(p.redFlag)}
+                      </div>
+                    ` : ''}
+
+                    <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-2.5 space-y-1 text-[11px]">
+                      <div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">Threshold Rubric (${escapeHtml(lensMeta.label)})</div>
+                      <div class="flex gap-2"><span class="font-mono font-bold text-emerald-400 w-11 shrink-0">PASS</span><span class="text-slate-400">${escapeHtml(pm.rubric.pass)}</span></div>
+                      <div class="flex gap-2"><span class="font-mono font-bold text-amber-400 w-11 shrink-0">WATCH</span><span class="text-slate-400">${escapeHtml(pm.rubric.watch)}</span></div>
+                      <div class="flex gap-2"><span class="font-mono font-bold text-rose-400 w-11 shrink-0">FAIL</span><span class="text-slate-400">${escapeHtml(pm.rubric.fail)}</span></div>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        return `
+          <section class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div class="flex flex-wrap items-baseline gap-2">
+                <h2 class="text-base font-semibold text-white">${meta.title}</h2>
+                <span class="text-xs text-slate-500">${meta.subtitle}</span>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold border ${getBadgeClasses(gr.state)}">
+                ${gr.state} · ${gr.pts}/${gr.max} pts (${gr.pct}%)
+              </span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              ${cardsHtml}
+            </div>
+          </section>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.gate-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const g = Number(btn.getAttribute('data-gate-tab'));
+          activeGateFilter = (activeGateFilter === g) ? 'ALL' : g;
+          renderDashboard();
+        });
+      });
+
+      document.querySelectorAll('.override-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = Number(btn.getAttribute('data-param-id'));
+          const newStatus = btn.getAttribute('data-status');
+          const target = currentData.parameters.find((p) => Number(p.id) === id);
+          if (target && target.status !== newStatus) {
+            target.status = newStatus;
+            renderDashboard();
+          }
+        });
+      });
+
+      document.querySelectorAll('.expand-card-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-expand-id'));
+          if (expandedParams.has(id)) expandedParams.delete(id);
+          else expandedParams.add(id);
+          renderDashboard();
+        });
+      });
+
+      // 4. Data Freshness & Accuracy Audit Log
+      const v = currentData.verification || {};
+      const fBadge = document.getElementById('freshness-badge');
+      fBadge.textContent = v.freshnessLevel || 'VERIFY / STALE';
+      const fStyle = v.freshnessLevel === 'VERIFIED CURRENT'
+        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+        : v.freshnessLevel === 'VERIFY / STALE'
+          ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+          : 'bg-rose-500/15 text-rose-300 border-rose-500/35';
+      fBadge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono font-bold border ${fStyle}`;
+
+      document.getElementById('out-quote-date').textContent = v.quoteDateISO || 'Unknown';
+      document.getElementById('out-price-type').textContent = v.priceType || '—';
+      document.getElementById('out-prev-close').textContent = currentData.previousClose > 0 ? formatMoney(currentData.previousClose, sym) : '—';
+      document.getElementById('out-timestamp').textContent = v.timestamp || '—';
+      document.getElementById('out-session').textContent = v.session || '—';
+      document.getElementById('out-filing').textContent = v.filingLabel || '—';
+
+      const staleBox = document.getElementById('stale-warnings-box');
+      const staleList = document.getElementById('stale-warnings-list');
+      if (Array.isArray(v.staleFlags) && v.staleFlags.length > 0) {
+        staleList.innerHTML = v.staleFlags.map((f) => `<li>${escapeHtml(f)}</li>`).join('');
+        staleBox.classList.remove('hidden');
+      } else {
+        staleBox.classList.add('hidden');
+      }
+
+      const checkedBadges = document.getElementById('checked-sources-badges');
+      const badgeLabels = (v.sourcesChecked && v.sourcesChecked.length > 0) ? v.sourcesChecked : ['Google Search Grounding'];
+      checkedBadges.innerHTML = badgeLabels.map((name) =>
+        `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono bg-slate-900 border border-slate-700/80 text-slate-300">${escapeHtml(name)}</span>`
+      ).join('');
+
+      document.getElementById('audit-price').textContent = v.auditNotes?.price || '—';
+      document.getElementById('audit-mas').textContent = v.auditNotes?.mas || '—';
+      document.getElementById('audit-rsi').textContent = v.auditNotes?.rsi || '—';
+      document.getElementById('audit-pe').textContent = v.auditNotes?.pe || '—';
+      document.getElementById('audit-debt').textContent = v.auditNotes?.debt || '—';
+      document.getElementById('audit-gov').textContent = v.auditNotes?.gov || '—';
+
+      const sourcesSection = document.getElementById('sources-section');
+      const sourcesList = document.getElementById('sources-list');
+      if (currentData.sources && currentData.sources.length > 0) {
+        sourcesList.innerHTML = currentData.sources.slice(0, 12).map((s) => `
+          <a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer"
+             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-emerald-300 transition max-w-xs truncate">
+            ${escapeHtml(s.title)}
+          </a>
+        `).join('');
+        sourcesSection.classList.remove('hidden');
+      } else {
+        sourcesSection.classList.add('hidden');
+      }
+
+      dashboardView.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // EXPORT CLEAN MARKDOWN UNDERWRITING MEMO
+    // =========================================================================
+    function exportMarkdownMemo() {
+      const { overallScore, gateResults, verdict, reason } = computeScores(currentData.parameters);
+      const lensMeta = SECTOR_LENSES[currentData.sectorLens] || SECTOR_LENSES.CORPORATE;
+      const rr = currentData.riskReward || {};
+      const lines = [
+        `# ${currentData.ticker} — ${currentData.companyName} (${lensMeta.label})`,
+        ``,
+        `- **Verdict:** ${verdict}${reason ? ` (${reason})` : ''} · **Score:** ${overallScore}/100`,
+        `- **Price:** ${currentData.priceDisplay} (${currentData.dailyChangeDisplay}) · **Quote Date:** ${currentData.verification.quoteDateISO || 'Unknown'} · **Time:** ${currentData.verification.timestamp} (${currentData.verification.session})`,
+        `- **Freshness:** ${currentData.verification.freshnessLevel} · **Filing:** ${currentData.verification.filingLabel}`,
+        `- **Risk/Reward:** Bear ${rr.bearTarget} / Base ${rr.baseTarget} / Bull ${rr.bullTarget} (${rr.rrRatio}) · **Invalidation:** ${rr.invalidationLevel}${priceOverridden ? ' *(Targets based on AI baseline — verify R/R)*' : ''}`,
+        `- **Entry Structure:** ${currentData.entryStructure}`,
+        ``,
+        `> ${currentData.thesisSummary}`,
+        ``
+      ];
+
+      [1, 2, 3, 4].forEach((g) => {
+        const meta = GATE_META[g];
+        const gr = gateResults[g];
+        lines.push(`## ${meta.title} — ${gr.state} (${gr.pts}/${gr.max} pts, ${gr.pct}%)`);
+        meta.ids.forEach((id) => {
+          const p = currentData.parameters.find((x) => Number(x.id) === id);
+          if (!p) return;
+          const pm = getParamMeta(id, currentData.sectorLens);
+          lines.push(`- **${String(id).padStart(2, '0')}. ${pm.title} [${p.status}]** — \`${p.metric}\` — ${p.takeaway}`);
+          if (p.redFlag) lines.push(`  - *Red Flag:* ${p.redFlag}`);
+        });
+        lines.push(``);
+      });
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${currentData.ticker}_4gate_memo.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
